@@ -1,0 +1,224 @@
+{
+  "version": "2.1.0",
+  "source": "Synthetic phrases and an invented plugin. No recordings or vendor data.",
+  "picks": {
+    "tolerance_ms": 25,
+    "recordings": 16,
+    "true_picks": 576,
+    "found": 567,
+    "extra": 9,
+    "v2_0_found": 341,
+    "v2_0_extra": 63
+  },
+  "seconds": {
+    "picks": 35.8,
+    "pitch": 41.0,
+    "attack": 4.3,
+    "cabinets": 16.6,
+    "mono": 17.3,
+    "single": 54.2,
+    "dual": 57.5
+  },
+  "pitch": [
+    {
+      "semitones": -5,
+      "seconds": 14.52,
+      "first_ms": -0.7,
+      "middle_ms": 1.1,
+      "last_ms": 1.0,
+      "found": 48,
+      "picks": 48,
+      "drift_ms_per_s": 0.0,
+      "cents_error": -1.135,
+      "attack_change_db": 0.009,
+      "sustain_change_db": 0.04,
+      "passed": true
+    },
+    {
+      "semitones": -3,
+      "seconds": 14.52,
+      "first_ms": -0.7,
+      "middle_ms": 1.1,
+      "last_ms": 1.0,
+      "found": 48,
+      "picks": 48,
+      "drift_ms_per_s": 0.0,
+      "cents_error": -1.111,
+      "attack_change_db": 0.061,
+      "sustain_change_db": 0.024,
+      "passed": true
+    },
+    {
+      "semitones": -1,
+      "seconds": 14.52,
+      "first_ms": -0.7,
+      "middle_ms": 0.1,
+      "last_ms": 1.0,
+      "found": 48,
+      "picks": 48,
+      "drift_ms_per_s": 0.0,
+      "cents_error": 0.03,
+      "attack_change_db": 0.078,
+      "sustain_change_db": 0.011,
+      "passed": true
+    },
+    {
+      "semitones": 1,
+      "seconds": 14.52,
+      "first_ms": -0.7,
+      "middle_ms": 0.1,
+      "last_ms": -1.0,
+      "found": 48,
+      "picks": 48,
+      "drift_ms_per_s": -0.0,
+      "cents_error": 0.0,
+      "attack_change_db": 0.015,
+      "sustain_change_db": -0.029,
+      "passed": true
+    },
+    {
+      "semitones": 3,
+      "seconds": 14.52,
+      "first_ms": -0.7,
+      "middle_ms": -1.9,
+      "last_ms": -1.0,
+      "found": 48,
+      "picks": 48,
+      "drift_ms_per_s": -0.0,
+      "cents_error": 0.005,
+      "attack_change_db": 0.047,
+      "sustain_change_db": -0.044,
+      "passed": true
+    },
+    {
+      "semitones": 5,
+      "seconds": 14.52,
+      "first_ms": -0.7,
+      "middle_ms": -1.9,
+      "last_ms": -1.0,
+      "found": 48,
+      "picks": 48,
+      "drift_ms_per_s": 0.0,
+      "cents_error": 0.714,
+      "attack_change_db": 0.087,
+      "sustain_change_db": -0.074,
+      "passed": true
+    }
+  ],
+  "attack": [
+    {
+      "requested_db": -4,
+      "version_2": -1.917,
+      "version_1": -0.468
+    },
+    {
+      "requested_db": -2,
+      "version_2": -0.976,
+      "version_1": -0.237
+    },
+    {
+      "requested_db": 2,
+      "version_2": 1.0,
+      "version_1": 0.244
+    },
+    {
+      "requested_db": 4,
+      "version_2": 2.018,
+      "version_1": 0.493
+    }
+  ],
+  "cabinets": [
+    {
+      "before_db": 1.93,
+      "shared_db": 1.875,
+      "separate_db": 0.535,
+      "mono_safe": true
+    },
+    {
+      "before_db": 2.285,
+      "shared_db": 2.184,
+      "separate_db": 0.674,
+      "mono_safe": true
+    },
+    {
+      "before_db": 2.465,
+      "shared_db": 1.331,
+      "separate_db": 0.383,
+      "mono_safe": true
+    },
+    {
+      "before_db": 1.748,
+      "shared_db": 0.524,
+      "separate_db": 0.208,
+      "mono_safe": true
+    }
+  ],
+  "mono": [
+    {
+      "case": "inverted side",
+      "loss_db": -25.587,
+      "worst_band_db": -25.587,
+      "method": "polarity",
+      "loss_after_db": -0.012,
+      "worst_band_after_db": -0.012,
+      "safe": true
+    },
+    {
+      "case": "late side",
+      "loss_db": -1.713,
+      "worst_band_db": -23.379,
+      "method": "arrival time",
+      "loss_after_db": -0.0,
+      "worst_band_after_db": -0.0,
+      "safe": true
+    },
+    {
+      "case": "late and inverted",
+      "loss_db": -4.868,
+      "worst_band_db": -18.151,
+      "method": "arrival time and polarity",
+      "loss_after_db": -0.0,
+      "worst_band_after_db": -0.0,
+      "safe": true
+    },
+    {
+      "case": "partly cancelled lows",
+      "loss_db": -0.905,
+      "worst_band_db": -4.819,
+      "method": "unchanged",
+      "loss_after_db": -0.905,
+      "worst_band_after_db": -4.819,
+      "safe": true
+    },
+    {
+      "case": "wide with comb filtering",
+      "loss_db": -1.705,
+      "worst_band_db": -11.68,
+      "method": "phase rotation",
+      "loss_after_db": -1.654,
+      "worst_band_after_db": -6.646,
+      "safe": false
+    }
+  ],
+  "single": {
+    "hidden_paths": 1,
+    "chosen_paths": 1,
+    "renders": 40,
+    "held_start": 1.935,
+    "held_result": 1.223,
+    "held_true_rig": 1.135,
+    "verified": true,
+    "confidence": "high"
+  },
+  "dual": {
+    "hidden_paths": 2,
+    "chosen_paths": 2,
+    "renders": 40,
+    "held_start": 1.074,
+    "held_result": 0.934,
+    "held_true_rig": 0.953,
+    "verified": true,
+    "confidence": "high"
+  },
+  "runtime_s": 57.9
+}

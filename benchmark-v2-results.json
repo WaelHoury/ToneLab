@@ -1,0 +1,71 @@
+{
+  "version": "2.0.0",
+  "source": "Synthetic phrases, known filters and 47 ms offset",
+  "alignment": [
+    {
+      "seed": 193,
+      "lag_ms": 46.0,
+      "matched": 10,
+      "reliable": true
+    },
+    {
+      "seed": 194,
+      "lag_ms": 47.0,
+      "matched": 10,
+      "reliable": true
+    },
+    {
+      "seed": 195,
+      "lag_ms": 47.0,
+      "matched": 8,
+      "reliable": true
+    }
+  ],
+  "optimization": [
+    {
+      "seed": 193,
+      "trials": 24,
+      "before": 4.893,
+      "after": 1.584,
+      "seconds": 1.227
+    },
+    {
+      "seed": 194,
+      "trials": 24,
+      "before": 5.109,
+      "after": 2.299,
+      "seconds": 2.985
+    },
+    {
+      "seed": 195,
+      "trials": 24,
+      "before": 6.632,
+      "after": 2.826,
+      "seconds": 1.241
+    }
+  ],
+  "separation": {
+    "focus": {
+      "cases": 10,
+      "improved": 10,
+      "minimum_gain_db": 7.21,
+      "median_gain_db": 13.16,
+      "maximum_gain_db": 15.71
+    },
+    "harmonic": {
+      "cases": 10,
+      "improved": 10,
+      "minimum_gain_db": 11.6,
+      "median_gain_db": 12.08,
+      "maximum_gain_db": 12.45
+    },
+    "combined": {
+      "cases": 10,
+      "improved": 10,
+      "minimum_gain_db": 9.81,
+      "median_gain_db": 13.66,
+      "maximum_gain_db": 15.62
+    }
+  },
+  "runtime_s": 13.901
+}

@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ToneLab 2.1 · Local studio</title><link rel="icon" href="/mark.svg"><meta name="token" content="__TOKEN__">
+<link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/console.css"><script defer src="/console.js"></script><link rel="stylesheet" href="/studio.css"><script defer src="/studio.js"></script><script defer src="/app.js"></script></head>
+<body>
+<div class="case"><div class="face">
+<div class="receiver">
+<div class="identity"><div class="brand"><svg width="48" height="32" viewBox="0 0 48 32" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="4" d="M1 16h7l4-9 5 18L24 2l6 27 5-19 4 6h8"/></svg>ToneLab</div>
+<div class="signature">STEREO TONE ANALYZER</div><div class="model"><span>TL–10</span> <b>STUDIO 2.1</b></div></div>
+<div class="gauges"><div class="vu"><canvas id="leftVu"></canvas></div><div class="vu"><canvas id="rightVu"></canvas></div></div>
+<div class="hardware"><div class="monitor"><div id="monitorKnob"></div><label for="volumePlay">MONITOR</label></div>
+<div class="power"><button title="Engine status" id="sys"><span class="lamp"></span><span>READY</span></button><button id="quit" aria-label="Quit ToneLab" title="Quit ToneLab"><span></span></button>POWER</div></div>
+</div>
+<div id="history" hidden></div>
+<nav id="tools" aria-label="Studio modules"></nav>
+<main>
+<header><div><div class="over" id="kicker">TONELAB</div><h1 id="page">Tone matching</h1><p id="subtitle"></p></div><div id="actions"></div></header>
+<div id="busy" hidden><div class="row"><b id="message"></b><button id="cancel" class="quiet">Cancel</button></div><progress id="progress" max="1"></progress></div>
+<div id="content"></div>
+</main><div class="chassis"><span>TONELAB</span><em></em><span>48 kHz &nbsp; / &nbsp; STEREO</span></div></div></div>
+<div id="toast" role="status" hidden></div>
+<dialog id="dialog"><div id="details"></div><form method="dialog"><button>Close</button></form></dialog>
+</body></html>

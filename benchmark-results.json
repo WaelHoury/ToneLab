@@ -1,0 +1,30 @@
+{
+  "python": "3.11.6",
+  "sample_rate_hz": 48000,
+  "known_pitch": {
+    "tones": 10,
+    "median_abs_cents": 0.013,
+    "worst_abs_cents": 0.032
+  },
+  "known_delay": {
+    "n": 24,
+    "detections": 24,
+    "within_1ms": 24,
+    "dry_false_positives": 0,
+    "dry_controls": 6
+  },
+  "ir_fit": {
+    "cases": 12,
+    "improved": 12,
+    "held_before_mean_db": 1.958,
+    "held_after_mean_db": 0.759
+  },
+  "matched_loudness_spread_lu": 0.0,
+  "analysis": {
+    "seconds_of_audio": 10,
+    "passes": 5,
+    "median_wall_ms": 96.3,
+    "realtime_factor": 103.9
+  },
+  "elapsed_s": 4.65
+}

@@ -1,0 +1,65 @@
+{
+  "echoes": {
+    "dry": 30,
+    "false_positives": 0,
+    "echoes": 90,
+    "within_1ms": 71,
+    "abstained": 19,
+    "wrong": 0
+  },
+  "details": {
+    "power": {
+      "dry": 6,
+      "false_positives": 0,
+      "echoes": 18,
+      "within_1ms": 15,
+      "abstained": 3,
+      "wrong": 0
+    },
+    "mute": {
+      "dry": 6,
+      "false_positives": 0,
+      "echoes": 18,
+      "within_1ms": 6,
+      "abstained": 12,
+      "wrong": 0
+    },
+    "lead": {
+      "dry": 6,
+      "false_positives": 0,
+      "echoes": 18,
+      "within_1ms": 18,
+      "abstained": 0,
+      "wrong": 0
+    },
+    "sustained": {
+      "dry": 6,
+      "false_positives": 0,
+      "echoes": 18,
+      "within_1ms": 15,
+      "abstained": 3,
+      "wrong": 0
+    },
+    "clean": {
+      "dry": 6,
+      "false_positives": 0,
+      "echoes": 18,
+      "within_1ms": 17,
+      "abstained": 1,
+      "wrong": 0
+    }
+  },
+  "pairwise_ranking": {
+    "cases": 15,
+    "closer_rig_wins_fit": 15,
+    "closer_rig_wins_reserved": 15,
+    "shift_input_ms": 47,
+    "shift_detected_ms": [
+      48,
+      48,
+      48,
+      48,
+      48
+    ]
+  }
+}

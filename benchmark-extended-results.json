@@ -1,0 +1,156 @@
+{
+  "pitch": {
+    "cases": 93,
+    "hz": [
+      46.25,
+      1760
+    ],
+    "detections": 93,
+    "within_12_cents": 93,
+    "median_cents": 0.004,
+    "worst_cents": 0.113
+  },
+  "codecs": {
+    "cases": 14,
+    "passed": 14,
+    "results": [
+      {
+        "channels": 1,
+        "format": "mp3",
+        "decoded_channels": 1,
+        "samples": 384000,
+        "delay_ms": 374.0,
+        "level_delta_db": -0.451,
+        "lag_ms": 0
+      },
+      {
+        "channels": 1,
+        "format": "m4a",
+        "decoded_channels": 1,
+        "samples": 384000,
+        "delay_ms": 374.0,
+        "level_delta_db": -0.09,
+        "lag_ms": 0
+      },
+      {
+        "channels": 1,
+        "format": "mp4",
+        "decoded_channels": 1,
+        "samples": 384000,
+        "delay_ms": 374.0,
+        "level_delta_db": -0.09,
+        "lag_ms": 0
+      },
+      {
+        "channels": 1,
+        "format": "webm",
+        "decoded_channels": 1,
+        "samples": 384000,
+        "delay_ms": 374.0,
+        "level_delta_db": -0.003,
+        "lag_ms": 0
+      },
+      {
+        "channels": 1,
+        "format": "flac",
+        "decoded_channels": 1,
+        "samples": 384000,
+        "delay_ms": 374.0,
+        "level_delta_db": 0.0,
+        "lag_ms": 0
+      },
+      {
+        "channels": 1,
+        "format": "opus",
+        "decoded_channels": 1,
+        "samples": 384000,
+        "delay_ms": 374.0,
+        "level_delta_db": -0.003,
+        "lag_ms": 0
+      },
+      {
+        "channels": 1,
+        "format": "ogg",
+        "decoded_channels": 1,
+        "samples": 384000,
+        "delay_ms": 374.0,
+        "level_delta_db": 0.02,
+        "lag_ms": 0
+      },
+      {
+        "channels": 2,
+        "format": "mp3",
+        "decoded_channels": 2,
+        "samples": 384000,
+        "delay_ms": 374.0,
+        "level_delta_db": -0.434,
+        "lag_ms": 0
+      },
+      {
+        "channels": 2,
+        "format": "m4a",
+        "decoded_channels": 2,
+        "samples": 384000,
+        "delay_ms": 374.0,
+        "level_delta_db": -0.067,
+        "lag_ms": 0
+      },
+      {
+        "channels": 2,
+        "format": "mp4",
+        "decoded_channels": 2,
+        "samples": 384000,
+        "delay_ms": 374.0,
+        "level_delta_db": -0.067,
+        "lag_ms": 0
+      },
+      {
+        "channels": 2,
+        "format": "webm",
+        "decoded_channels": 2,
+        "samples": 384000,
+        "delay_ms": 374.0,
+        "level_delta_db": -0.005,
+        "lag_ms": 0
+      },
+      {
+        "channels": 2,
+        "format": "flac",
+        "decoded_channels": 2,
+        "samples": 384000,
+        "delay_ms": 374.0,
+        "level_delta_db": 0.0,
+        "lag_ms": 0
+      },
+      {
+        "channels": 2,
+        "format": "opus",
+        "decoded_channels": 2,
+        "samples": 384000,
+        "delay_ms": 374.0,
+        "level_delta_db": -0.005,
+        "lag_ms": 0
+      },
+      {
+        "channels": 2,
+        "format": "ogg",
+        "decoded_channels": 2,
+        "samples": 384000,
+        "delay_ms": 374.0,
+        "level_delta_db": 0.006,
+        "lag_ms": 0
+      }
+    ]
+  },
+  "max_batch": {
+    "takes": 32,
+    "scores": 32,
+    "matched_spread_lu": 0.0,
+    "wall_s": 5.509
+  },
+  "long_stereo": {
+    "seconds": 180.0,
+    "pitch_frames": 11098,
+    "wall_s": 3.706
+  }
+}
