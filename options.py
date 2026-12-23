@@ -30,6 +30,54 @@ def _l(note, tasks=ALL, **more):
 
 
 OPTIONS = {
+    "harmonic_ir": _b("Refine a broad fit using shared stable note partials.", FIT),
+    "ir_bands": _l("Fine IR bells with hz, db and octaves (standard deviation).", FIT),
+    "base_preset": _t(
+        "Trusted Chain11 or Chain12 .at5p to refine as a new copy.", ("match",), modes=["at5"]
+    ),
+    "controls": dict(
+        type="object",
+        tasks=["match"],
+        note="Fixed device controls by Node/Slot.Key in a base preset.",
+    ),
+    "vary": dict(
+        type="object",
+        tasks=["match"],
+        note="Try lists of values for named controls on a base preset. All others stay fixed.",
+    ),
+    "cabinet_ir": _t(
+        "Fixed custom cabinet A impulse for native chain or imported preset.",
+        ("match",),
+        modes=["at5"],
+    ),
+    "fixed_pedals": _l(
+        "Ordered mandatory pedals with device id and optional settings.", ("match",)
+    ),
+    "amp_controls": dict(
+        type="object",
+        tasks=["match"],
+        note="Lock native amp settings by exact amp name and saved parameter name.",
+    ),
+    "delay_mode": _c(
+        ("LR", "Mono", "Stereo", "PingPong"), "Delay routing.", ("match",), modes=["at5"]
+    ),
+    "delay_filter": _n(20, 20000, "Delay filter in Hz.", ("match",)),
+    "reverb_color": _n(20, 20000, "Reverb color in Hz.", ("match",)),
+    "reverb_density": _n(0, 100, "Reverb density.", ("match",)),
+    "cleanup": _c(
+        ("inspect", "repair"),
+        "Inspect recordings or smooth repeated buffer edges.",
+        ("profile", "scan", "match", "ir", "compare", "reamp"),
+    ),
+    "block_sizes": _l("Repeated buffer sizes in 48 kHz frames to inspect."),
+    "blind_review": _b(
+        "Prepare anonymous local listening files and a review form.", ("match", "compare", "ir")
+    ),
+    "review": dict(
+        type="object",
+        tasks=["match", "ir"],
+        note="Apply an approved blind review by session, choice and direction.",
+    ),
     "task": _c(ALL, "What to do."),
     "mode": _c(
         ("audio", "at5", "tonex", "amplitube"),
@@ -135,7 +183,9 @@ OPTIONS = {
         -12, 12, "Move the reference to the tuning of your take, in semitones. 0 is off.", SCORED
     ),
     "semitones": _n(
-        -12, 12, "Pitch change at the original tempo, 0.01 or more up or down. Omit it with a "
+        -12,
+        12,
+        "Pitch change at the original tempo, 0.01 or more up or down. Omit it with a "
         "reference to detect it.",
         ("pitch",),
     ),
@@ -181,6 +231,8 @@ def missing(req):
         return len(v) if isinstance(v, list) else int(v is not None and bool(str(v).strip()))
 
     need = required(req["task"], req.get("mode", "audio"), bool(req.get("chain")))
+    if req.get("base_preset"):
+        need = [_REFERENCE, _DI]
     return [
         dict(option=key, message=text)
         for key, least, text in need
@@ -193,6 +245,26 @@ FORM = {"consent", "resume_id", "note", "notes", "comment", "id"}
 CHAIN_ONLY = ("amps", "pedals")
 
 EXAMPLES = {
+    "refine a preset": dict(
+        task="match",
+        mode="at5",
+        base_preset="C:/music/starting.at5p",
+        reference="C:/music/target.wav",
+        di="C:/music/di.wav",
+        allow_plugin=True,
+        controls={"RackMaster/Slot1.DelayTime": 320},
+        vary={"RackMaster/Slot1.Mix": [8, 12, 16]},
+        harmonic_ir=True,
+        blind_review=True,
+        cleanup="inspect",
+    ),
+    "precision correction": dict(
+        task="ir",
+        reference="C:/music/target.wav",
+        wet=["C:/music/amp.wav"],
+        harmonic_ir=True,
+        ir_bands=[dict(hz=2100, db=-1, octaves=0.12)],
+    ),
     "complete chain": dict(
         task="match",
         mode="at5",
@@ -288,6 +360,12 @@ def _kind(value):
 
 
 NEW = (
+    "base_preset",
+    "cleanup",
+    "blind_review",
+    "cabinet_ir",
+    "harmonic_ir",
+    "delay_mode",
     "chain",
     "amps",
     "pedals",
@@ -338,6 +416,8 @@ def capabilities():
         usage=dict(
             run="app.py run job.json (or - for stdin). Prints a JSON summary.",
             check="app.py check job.json. Validates without opening audio or plugins.",
+            controls="app.py controls PRESET.at5p. Read editable keys and values.",
+            revision="app.py revision SESSION Sample-01 'less fizz'. Draft only, no rendering.",
             devices="app.py capabilities --devices. Pedals and amps found in your own presets.",
             catalog="app.py catalog 'query' --amps. TONEX model IDs.",
             host="app.py host status|start --allow-plugin|stop. The warm AmpliTube process.",
@@ -352,7 +432,8 @@ def capabilities():
             for chain in (False, True)
             if (task != "reamp" if mode == "audio" else task in ("scan", "reamp", "match"))
             and (not chain or (task, mode) == ("match", "at5"))
-        },
+        }
+        | {"match · at5 · refinement": {"reference": 1, "di": 1, "base_preset": 1}},
         examples=EXAMPLES,
         results=dict(
             file="result.json in the session folder",

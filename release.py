@@ -7,10 +7,10 @@ from pathlib import Path
 FILES = (
     """alignment.py app.py assist.py audioio.py chain.py chainfit.py config.py desktop.py dsp.py engine.py
 isolate.py musician.py native.py optimizer.py options.py pitch.py preparation.py renderhost.py rig.py
-stereo.py strings.py studio.py tools.py
+stereo.py strings.py studio.py tools.py precision.py refinement.py listening.py tests/test_precision.py
 benchmark.py benchmark_stress.py benchmark_extended.py benchmark_real.py benchmark_v2.py benchmark_v21.py
 benchmark-results.json benchmark-extended-results.json benchmark-stress-results.json benchmark-v2-results.json
-benchmark-v21-results.json docs/guide.md docs/studio.png .gitattributes
+benchmark-v21-results.json docs/guide.md docs/precision.md docs/studio.png .gitattributes
 ui/app.js ui/console.js ui/console.css ui/studio.js ui/studio.css ui/style.css ui/index.html ui/mark.svg
 skill/tonelab/SKILL.md skill/tonelab/agents/openai.yaml skill/tonelab/scripts/tonelab.py skill/tonelab/references/studio.md
 tests/__init__.py tests/synthetic.py tests/test_alignment.py tests/test_audio.py tests/test_chain.py

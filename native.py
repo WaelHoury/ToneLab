@@ -52,6 +52,10 @@ def refine_space(s, host, x, winners, rounds):
 
 
 def run_native(s):
+    if s.r.get("base_preset"):
+        from refinement import run
+
+        return run(s)
     if s.r.get("chain"):
         from chainfit import run_chain
 

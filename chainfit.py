@@ -80,7 +80,7 @@ def moves(p, palette, kinds, step=1.0):
     c = p["amp"]["controls"]
 
     def knob(k, d):
-        if k not in c or isinstance(c[k], bool):
+        if k not in c or isinstance(c[k], bool) or k in p["amp"].get("locked", ()):
             return
         v = round(clamp(c[k] + d * step, 0, 10), 3)
         if abs(v - c[k]) >= 0.05:
@@ -98,9 +98,11 @@ def moves(p, palette, kinds, step=1.0):
         for i, settings in enumerate(_starts(kind, palette.devices[key])):
             q = deepcopy(p)
             q["pedals"].append(palette.pedal(key, **settings))
-            q["pedals"].sort(key=lambda d: ORDER[d["kind"]])
+            q["pedals"].sort(key=lambda d: -1 if d.get("fixed") else ORDER[d["kind"]])
             out.append((f"add {kind} {i}", f"add {kind}", q))
     for i, d in enumerate(p["pedals"]):
+        if d.get("fixed"):
+            continue
         device = palette.devices[d["device"]]
         for k in TWEAKS[d["kind"]]:
             if k not in device["ranges"]:
@@ -167,6 +169,8 @@ class Search:
         self.trim = s.opt("trim", 0)
         self.strength = s.opt("strength", 0.85)
         self.width = s.opt("width", 1.0)
+        self.fixed = getattr(palette, "fixed", [])
+        self.imported = getattr(palette, "imported", None)
         self.folds = self._folds()
 
     def _folds(self):
@@ -266,14 +270,21 @@ class Search:
     def cab(self, y, fold=None):
         ref, target = (fold["ref"], fold["target"]) if fold else (self.s.fit_ref, self.s.training)
         tilt = self.s.opt("tilt", 0)
-        if self.stereo:
+        from precision import refine
+
+        if self.imported is not None:
+            h, info = self.imported, dict(imported=True)
+        elif self.stereo:
             from stereo import design_pair
 
             h, info = design_pair(ref, y, self.strength, True, tilt, self.width, target)
-            return plugin_ir(h), info
-        have = dict(spectrum=balance(y))
-        h, curve = design_ir(target, have, self.strength, True, tilt)
-        return plugin_ir(h), dict(average=curve)
+        else:
+            have = dict(spectrum=balance(y))
+            h, curve = design_ir(target, have, self.strength, True, tilt)
+            info = dict(average=curve)
+        if self.s.r.get("harmonic_ir") or self.s.r.get("ir_bands"):
+            (h,) = refine(self.s.r, ref, convolve(y, h), [h], info, self.strength)
+        return plugin_ir(h), info
 
     def blend_paths(self, a, b, fold=None):
         from stereo import design_paths
@@ -295,6 +306,11 @@ class Search:
         )
         if not self.stereo:
             ha, hb = ha.mean(1), hb.mean(1)
+        if self.s.r.get("harmonic_ir") or self.s.r.get("ir_bands"):
+            from precision import refine
+
+            ha, hb = refine(self.s.r, ref, y, [ha, hb], info, self.strength)
+            y = convolve(a, ha) + convolve(b, hb)
         return ha, hb, y, info
 
     def one(self, p):
@@ -345,7 +361,7 @@ class Search:
         out = []
         most = max(1, self.budget // 2)
         for i, amp in enumerate(amps):
-            p = chain.path(amp)
+            p = chain.path(amp, self.fixed)
             if i >= most:
                 reason = "Budget. Raise it to test."
                 self.log("amps", amp["name"], "start", "skipped", reason=reason)
@@ -572,7 +588,9 @@ class Search:
             out = []
             add = lambda word, change, **v: out.append((word, change, dict(v)))
             if "helps" not in best:
-                best["helps"] = helps(best)
+                best["helps"] = (
+                    self.imported is None and not self.s.r.get("ir_bands") and helps(best)
+                )
             if best["helps"]:
                 add("cabinet", "correct the cabinets from the real chain", correct=best["error"])
             fx = best.get("fx") or {}
@@ -622,7 +640,12 @@ class Search:
                       corrected=False)
         state = dict(state, mono=report)
         best = None
-        if before["safe"] or self.s.r.get("mono_safe") is False or not self.stereo:
+        if (
+            getattr(self, "imported", None) is not None
+            or before["safe"]
+            or self.s.r.get("mono_safe") is False
+            or not self.stereo
+        ):
             return state
         for share in (0.7, 0.45, 0.2, 0.0):
             trial = dict(state, irs=narrow(state["irs"], share))
@@ -732,7 +755,32 @@ def candidates(s, palette, support):
         names = list(palette.amps)[:6]
     for key in names:
         if key in palette.amps:
-            out.append(chain.native(palette, key))
+            amp = chain.native(palette, key)
+            if "gain" in s.r and "gain" in amp["controls"]:
+                amp["controls"]["gain"] = s.r["gain"]
+            locked = s.r.get("amp_controls", {}).get(key, {})
+            if locked:
+                from refinement import editable, numeric
+
+                device = palette.amps[key]
+                fields = device["attrib"]
+                amp["locked"] = []
+                for field, value in locked.items():
+                    if (
+                        field not in fields
+                        or not editable(field, fields[field])
+                        or not numeric(value)
+                    ):
+                        raise ValueError(f"{key} has no editable numeric control {field}.")
+                    for knob, name in device["controls"].items():
+                        if name == field:
+                            if not 0 <= value <= 10:
+                                raise ValueError(f"{field} must be between 0 and 10.")
+                            amp["controls"][knob] = value
+                            amp["locked"].append(knob)
+                    fields[field] = str(value)
+                amp["parameters"] = locked
+            out.append(amp)
         else:
             import difflib
 
@@ -776,6 +824,10 @@ def export(s, host, search, state, index, label):
     digest = hashlib.sha256(preset).hexdigest()
     clip.update(verified=True, digest=digest, chain=outline, selection_error=state["error"])
     clip["mono_check"] = state.get("mono")
+    if state.get("info", {}).get("harmonics"):
+        clip["harmonics"] = state["info"]["harmonics"]
+        if clip["harmonics"].get("reason"):
+            s.warnings.append(clip["harmonics"]["reason"])
     for letter, h in zip("AB", state["irs"], strict=False):
         file = f"Cabinet-{index:02}{letter if len(state['irs']) == 2 else ''}.wav"
         wav(s.folder / file, h, True)
@@ -793,6 +845,26 @@ def run_chain(s):
     support = palette.support()
     layout = s.r["chain"]
     amps, kinds, unsupported = candidates(s, palette, support)
+    palette.fixed = []
+    for row in s.r.get("fixed_pedals", []):
+        device = row["device"]
+        if device not in palette.devices:
+            device = next(
+                (name for name, saved in palette.devices.items() if saved["id"] == device), device
+            )
+        if device not in palette.devices or palette.devices[device]["kind"] not in chain.PEDALS:
+            raise ValueError(f"Unknown pedal device {device}.")
+        palette.fixed.append(
+            dict(
+                palette.pedal(device, **row.get("settings", {})),
+                fixed=True,
+                model_id=palette.devices[device]["id"],
+            )
+        )
+    if s.r.get("cabinet_ir"):
+        from refinement import load_ir
+
+        palette.imported = load_ir(s.r["cabinet_ir"])
     report = s.result["chain"] = dict(
         requested=layout,
         support=support,

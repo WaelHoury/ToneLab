@@ -1,4 +1,4 @@
-# ToneLab 2.1 field guide
+# ToneLab 2.2 field guide
 
 Commands below are arguments to the local skill script. Use doctor first, then `capabilities` for the current option list. Start with exported audio. ToneLab cannot record live audio, fetch a song or infer the artist's unique equipment. If a link is the only input, identify the requested interval and locate a matching local file or ask for one.
 
@@ -113,3 +113,15 @@ Only for explicitly requested plugin work, preserve the safeguards in SKILL.md. 
 ```
 
 Document the number of real performances, the known processing, any abstentions and the difference between same-performance and new-performance results. Do not package personal recordings, presets, session logs or vendor assets with the source.
+
+## Precision and review
+
+Use `controls path/to/preset.at5p` to discover existing numeric and switch fields. In AT5 Match, give base_preset instead of chain or models to preserve a saved rig. Put exact field names and values in controls. Put only fields to explore in vary, each with a list of candidate values. The rest remain unchanged. Allow at least six renders plus the trials and one extra for a cabinet edit. Review the original and the verified copy. Chain11 and Chain12 are supported.
+
+For a new chain, use capabilities --devices. Lock parameters in amp_controls keyed by the native amp name and exact saved field names. fixed_pedals takes ordered objects with device and settings. pedals limits additional choices. Set ambience to use delay_mode, delay_filter, reverb_color and reverb_density. cabinet_ir supplies the first cabinet for a single chain or imported preset.
+
+Enable harmonic_ir on sustained single notes with several common pitches. Review the shared partial count and any fallback. Fine EQ uses ir_bands, for example `[{"hz":2500,"db":-1,"octaves":0.18}]`. Use a custom cabinet for each active path on imported presets. In audio mode leave joint search off. For suspicious clicks, try cleanup set to inspect. Use repair on a copy when requested and compare the affected attacks. Never fill gaps.
+
+For an independent review requested by the user, enable blind_review. When delegation is available and authorized, assign a fresh reviewer without conversation history. Pass only Review/Brief.json and the local audio paths inside Review, including the reference if present. Ask for the sample label, time-specific observations and an audible adjustment. Never expose result.json or numerical scores in the prompt. If the reviewer cannot hear the files, say so. No preference should be saved on behalf of the listener.
+
+Use `revision SESSION Sample-01 "less fizz" --notes "check the sustain"` to print the next job for inspection. Use the actual chosen label and supported feedback. A plugin draft needs explicit local plugin opt-in. Confirm that settings are relevant and check the job. Validate the new result on reserved audio, compare by ear and report regressions. Independent review can also be performed by a human with the same folder.

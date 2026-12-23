@@ -475,10 +475,21 @@ def outline(spec):
                 amp=amp["name"],
                 amp_type="TONEX" if amp["type"] == "tonex" else "AmpliTube",
                 amp_id=amp["id"],
-                controls={k: v if isinstance(v, bool) else round(float(v), 3)
-                          for k, v in amp["controls"].items()},
-                pedals=[dict(kind=d["kind"], device=d["device"], settings=d["settings"])
-                        for d in p["pedals"]],
+                locked_parameters=amp.get("parameters", {}),
+                controls={
+                    k: v if isinstance(v, bool) else round(float(v), 3)
+                    for k, v in amp["controls"].items()
+                },
+                pedals=[
+                    dict(
+                        kind=d["kind"],
+                        device=d["device"],
+                        settings=d["settings"],
+                        fixed=d.get("fixed", False),
+                        model_id=d.get("model_id"),
+                    )
+                    for d in p["pedals"]
+                ],
             )
         )
     return dict(

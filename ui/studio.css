@@ -1,3 +1,5 @@
+textarea[id^="edit_"]{display:block;width:100%;margin-top:6px;resize:vertical;font:13px/1.5 monospace;padding:10px;border:1px solid #78818677;border-radius:6px;background:transparent;color:inherit;box-sizing:border-box}
+#presetEditor .scroll{max-height:360px;overflow:auto}
 .options{margin:0 0 18px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 12px;align-items:start}
 .drawer{border:1px solid #93928a;border-radius:4px;box-shadow:0 1px #fff9,inset 0 1px #fff8;background:#fffc}
 .drawer summary{letter-spacing:.07em;color:#3e413b;text-transform:uppercase;font:600 11px/1.5 "Segoe UI",sans-serif;cursor:pointer;padding:12px 14px;background:var(--brush),linear-gradient(#e9e7de,#c6c4bc);border-radius:3px}

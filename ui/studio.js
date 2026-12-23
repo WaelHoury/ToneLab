@@ -15,7 +15,33 @@ function chainControls(){
   drawer('AmpliTube session',input('host_idle_minutes','Keep AmpliTube loaded · minutes',20,'number','min="0" max="120"')+
   '<p class="sub">The next job starts without the long plugin load. Use 0 to close it after this job. It also closes when you open an IK application.</p>');
 }
+function structured(id,label,example){
+ return '<label>'+label+'<textarea id="'+id+'" rows="2" placeholder="'+esc(example)+'"></textarea></label>';
+}
+function readEdits(r){
+ for(const k of ['ir_bands','fixed_pedals','amp_controls','review']){
+  const value=$('#edit_'+k)?.value?.trim();
+  if(!value)continue;
+  try{r[k]=JSON.parse(value)}catch(e){throw Error('Check JSON in '+k.replaceAll('_',' '))}
+ }
+ if(r.base_preset){
+  if(r.chain||r.ambience||r.amp_controls||r.fixed_pedals)throw Error('Use preset controls with chain search and automatic ambience off.');
+  for(const key of ['gain','trim','custom_ir','pickup','tilt'])delete r[key];
+  const editor=$('#presetEditor');
+  if(editor?.dataset?.source && editor.dataset.source!==r.base_preset.key)throw Error('Read the controls on the new preset first.');
+  for(const field of $$('[data-control]')){
+   if(!field.value.trim())continue;
+   const values=field.value.split(',').map(v=>{
+    if(!v.trim())throw Error('Enter a value for '+field.dataset.control);
+    return Number.isFinite(+v)?+v:v.trim()
+   });
+   const map=values.length===1?'controls':'vary';
+   (r[map]??={})[field.dataset.control]=values.length===1?values[0]:values;
+  }
+ }
+}
 function chainRequest(r){
+ readEdits(r);
  if(!r.chain)return;
  const boxes=$$('[data-pedal]');
  if(boxes.length)r.pedals=boxes.filter(b=>b.checked).map(b=>b.dataset.pedal);
@@ -39,7 +65,25 @@ function benchControls(key,ref,link){
    row(input('song_url','YouTube bookmark · optional','','text','placeholder="Paste link with timestamp" maxlength="512"')+'<button class="tiny" id="stamp">Use link time</button>')+
    '<p class="sub">Stored as a bookmark only. Choose a local recording above. Keep start at zero for a pre-trimmed excerpt.</p>');
  }
- if(isMatch&&link)s+=chainControls();
+ if(isMatch&&link)s+=chainControls()+
+ drawer('Refine an AmpliTube preset',drop('base_preset','Trusted .at5p file · optional')+
+  '<p class="sub">Use the preset instead of a chain search. The existing input, amp and rack settings carry over. Enter one value to lock a change, or comma-separated values for trials. Leave other controls blank to preserve them.</p>'+
+  '<button class="tiny" id="readPreset">Read controls</button><div id="presetEditor"></div>')+
+ drawer('Cabinet and device overrides',drop('cabinet_ir','Cabinet A · optional short WAV, AIFF or FLAC')+
+  '<p class="sub">Use a single chain or an imported preset for a cabinet file. Choose a chain and explicit amp names for these JSON overrides.</p>'+
+  structured('edit_amp_controls','Fixed amp parameters','{"AmpName":{"Gain_AmpName":5}}')+
+  structured('edit_fixed_pedals','Fixed pedals in order','[{"device":"drive-1","settings":{"Drive":2}}]')+
+  '<p class="sub">For new rigs, enable ambience to use these rack controls.</p>'+
+  grid(select('delay_mode','Delay routing',{'':'Template',LR:'Left / right',Mono:'Mono',Stereo:'Stereo',PingPong:'Ping pong'})+input('delay_filter','Delay filter · Hz')+input('reverb_color','Reverb color · Hz')+input('reverb_density','Reverb density · %')));
+ if(isMatch||key==='ir')s+=drawer('Harmonics and fine EQ',check('harmonic_ir','Fit stable partials shared by both performances')+
+  structured('edit_ir_bands','Fine EQ · JSON array','[{"hz":2500,"db":-1,"octaves":0.2}]')+
+  '<p class="sub">Use a sustained single-note passage. For audio exports, leave joint rig search off. Band width is the standard deviation in octaves.</p>');
+ if(isMatch||audition||key==='ir'||key==='profile'||key==='scan'||key==='reamp')s+=drawer('Recording diagnostics',
+  select('cleanup','Repeated buffers',{'':'Off',inspect:'Inspect only',repair:'Soften abrupt joins on a copy'})+
+  '<p class="sub">Checks the DI or imported takes. Keep the original performance for comparison.</p>');
+ if(isMatch||audition||key==='ir')s+=drawer('Independent listening',check('blind_review','Create an anonymous local review folder')+
+  (audition?'':structured('edit_review','Apply approved feedback · JSON','{"session":"…","choice":"Sample-01","direction":"less fizz"}'))+
+  '<p class="sub">Give the reviewer only the Review folder. Applying feedback adjusts the next fit target. Use the same input or the chosen preset.</p>');
  if(key==='pitch')s+=drawer('Tuning',grid(input('semitones','Semitones · −12 to 12','','number','min="-12" max="12" placeholder="Detect from reference"'))+
   '<p class="sub">Leave blank and add a reference to detect the difference. The report checks the first, middle and last pick. Use it to preview a tuning, then retune the guitar for the recording.</p>',true);
  if(key==='mono')s+=drawer('Correction',check('mono_safe','Create a corrected version when needed',true)+
@@ -100,13 +144,28 @@ function getSpans(){
 const toneChanges=d=>d.changes.map(v=>v.target+' '+(v.amount>0?'+':'')+v.amount).join(' · ');
 function bindBench(){
  if($('#chain'))$('#chain').onchange=()=>{const b=$('#budget');if(b&&$('#chain').value&&+b.value<24)b.value=48};
+ if($('#readPreset'))$('#readPreset').onclick=async()=>{
+  const item=files.base_preset?.[0], out=$('#presetEditor');
+  if(!item)return toast('Choose a preset first.');
+  try{
+   const d=await api('controls',{key:item.key});
+   if(!out.isConnected||files.base_preset?.[0]!==item)return;
+   out.dataset.source=item.key;
+   out.innerHTML='<label>Find a control<input type="search" data-local placeholder="Filter by device or parameter"></label>'+table(['Control','Saved','New value or trials'],Object.entries(d).map(([k,v])=>[esc(k),esc(v),'<input aria-label="'+esc(k)+'" data-control="'+esc(k)+'" data-local type="text">']));
+   out.querySelector('input[type="search"]').oninput=e=>{
+    const term=e.target.value.trim().toLowerCase();
+    for(const field of out.querySelectorAll('[data-control]'))field.closest('tr').hidden=!field.dataset.control.toLowerCase().includes(term);
+   };
+  }catch(e){toast(e.message)}
+ };
  if($('#findDevices'))$('#findDevices').onclick=async()=>{
   const out=$('#deviceInfo');out.textContent='Reading your presets…';
   try{
    const d=await api('devices');if(!out.isConnected)return;
    out.textContent=Object.keys(d.pedals).length+' pedals · '+Object.keys(d.amps).length+' amps';
    modal('<h2>Devices in your presets</h2>'+table(['Pedal','Available','Note'],Object.entries(PEDALS).map(([k,t])=>[esc(t),d.support[k].available?'Yes':'No',esc(d.support[k].reason||'')]))+
-    table(['Amp name','Character','Presets'],Object.entries(d.amps).map(([k,v])=>[esc(k),esc(Object.keys(v.styles).join(', ')),fmt(v.seen)])));
+    table(['Pedal','Model ID','Ranges'],Object.entries(d.pedals).map(([k,v])=>[esc(k),esc(v.id),esc(JSON.stringify(v.ranges))]))+
+    table(['Amp name','Character','Saved parameters'],Object.entries(d.amps).map(([k,v])=>[esc(k),esc(Object.keys(v.styles).join(', ')),esc(JSON.stringify(v.parameters||{}))])));
   }catch(e){if(out.isConnected)out.textContent=e.message}
  };
  if($('#addSpan'))$('#addSpan').onclick=()=>{
@@ -137,7 +196,7 @@ function bindBench(){
  if($('#guide'))$('#guide').onclick=onboard;
 }
 function onboard(){
- modal('<h2>ToneLab 2.1</h2><p>Start with a short local recording. For a first comparison, choose your reference and two exports of the same lick.</p>'+
+ modal('<h2>ToneLab 2.2</h2><p>Start with a short local recording. For a first comparison, choose your reference and two exports of the same lick.</p>'+
  '<ol><li>Use Reference to listen for a clear guitar channel.</li><li>Choose Listen for a blind comparison or Match for a fitted version.</li><li>Reserve a phrase. Compare your best take against the original before keeping it.</li></ol>'+
  '<p>The demo makes an eight-second phrase and two processed takes locally. It opens a blind session. Press Space to play, then 1–3 to switch. Reveal the takes to inspect each note.</p>'+
  '<button class="primary" id="demo">Try the local demo</button><p class="sub">No plugins required. The demo creates a session on this device.</p>'+
@@ -203,6 +262,13 @@ function toolResults(d){
 }
 function benchResults(d){
  let out=chainResults(d)+toolResults(d);
+ if(d.recordings)out+=panel('Recording diagnostics',table(['File','Repeated blocks','Clicks','Clipped frames','Silent runs','Action'],d.recordings.map(x=>[esc(x.name),fmt(x.repeated_blocks),fmt(x.click_count),fmt(x.clipped_frames),fmt(x.silent_runs.length),x.edited?'Repaired copy':'Unchanged'])));
+ const fits=d.clips.filter(c=>c.harmonics).map(c=>[c.name,c.harmonics]);
+ if(d.refinement?.cabinet?.harmonics)fits.push(['Preset',d.refinement.cabinet.harmonics]);
+ if(fits.length)out+=panel('Harmonic fit',table(['Take','Shared pitches','Partials','Result'],fits.map(([name,h])=>[esc(name),fmt(h.pitches),fmt(h.partials),esc(h.reason||(d.refinement?.cabinet?.accepted===false?'Kept original':'Applied'))])));
+ if(d.refinement)out+=panel('Preset refinement','<p>Fixed and selected controls</p>'+table(['Control','Value'],Object.entries({...d.refinement.locked,...d.refinement.changes}).map(([k,v])=>[esc(k),esc(v)])));
+ if(d.blind_review)out+=panel('Independent listening','<p>Open the Review folder for level-matched samples and Brief.json. Keep result.json private until the review is complete.</p><code>'+esc((home.status.data||'')+'/sessions/'+d.id+'/Review')+'</code>');
+ if(d.review)out+=panel('Review feedback','<p>'+esc(d.review.choice+' · '+d.review.direction)+'</p>');
  const p=d.preparation,g=d.calibration;
  if(d.parent)out+=row('<button class="tiny" data-open="'+esc(d.parent.id)+'">Earlier version · '+esc(d.parent.title)+'</button>');
  if(d.song)out+='<p class="sub">Source bookmark · '+esc(d.song.url)+'</p>';

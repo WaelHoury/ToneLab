@@ -253,22 +253,22 @@ async function run(){
   if(el.type=='file'){
    const f=files[el.id];
    if(!f?.length&&el.id==='di'&&$('#saved')?.value)return toast("Select the saved DI again.");
-   if(!f?.length&&((['compare','pitch'].includes(task)&&el.id=='reference')||(task==='scan'&&mode==='audio'&&el.id==='di')||el.id==='impulses'))continue;
+   if(!f?.length&&((['compare','pitch'].includes(task)&&el.id=='reference')||(task==='scan'&&mode==='audio'&&el.id==='di')||['impulses','base_preset','cabinet_ir'].includes(el.id)))continue;
    if(!f?.length)return toast('Choose '+el.closest('label').querySelector('b').textContent.toLowerCase()+'.');
    r[el.id]=el.multiple?f:f[0];
   }else if(el.dataset?.choice!==undefined){if(el.value)r[el.id]=el.value==='yes'}
   else if(el.type=='checkbox')r[el.id]=el.checked;
   else if(el.value!=='')r[el.id]=el.type=='number'?Number(el.value):el.value;
  }
- if(typeof chainRequest==='function')chainRequest(r);
+ try{if(typeof chainRequest==='function')chainRequest(r)}catch(e){return toast(e.message)}
  if(typeof getSpans==='function'){const parts=getSpans();if(parts.length)r.passages=parts}
- if(mode=='at5'||(task=='scan'&&mode=='audio'))r.models=[...choice];
+ if((mode=='at5'&&!r.base_preset)||(task=='scan'&&mode=='audio'))r.models=[...choice];
  if(task=='scan'&&mode=='audio'&&choice.size){
   if(choice.size!==r.wet.length)return toast('Select one model per recording in the same order, or clear the selection to index by audio.');
   const pairs=r.wet.map((f,i)=>f.name+' → '+(modelNames.get(r.models[i])||r.models[i]));
   if(!confirm('Save these associations in the local sound index?\n\n'+pairs.join('\n')))return;
  }
- if(mode=='at5'&&!choice.size&&!r.amps)return toast('Select at least one amp model.');
+ if(mode=='at5'&&!choice.size&&!r.amps&&!r.base_preset)return toast('Select at least one amp model.');
  const btn=$('#run'),origin=viewId;btn.disabled=true;
  if(consent)consent.checked=false;
  try{const j=await api('submit',r);await follow(j.id,origin)}finally{btn.disabled=false}
@@ -302,7 +302,7 @@ function allSessions(){
  modal('<h2>Session history</h2>'+table(['Title','Tool','Version','Saved'],home.history.map(d=>['<button data-open="'+d.id+'">'+esc(d.title)+'</button>',esc(tools[d.task]?.[0]),esc(d.version),new Date(d.created*1000).toLocaleDateString()])));
 }
 function drop(key,label,multi=false){
- return '<div><label class="drop" tabindex="0" data-drop="'+key+'">'+icon('M4 14v5h16v-5M12 16V4M7 9l5-5 5 5')+'<b>'+label+'</b><span>Drop or choose '+(key==='presets'?'.vstpreset files':key==='impulses'?'impulse responses':multi?'one or more takes':'a local audio file')+'</span><input type="file" id="'+key+'" hidden '+(multi?'multiple':'')+' accept="'+(key=='presets'?'.vstpreset':'audio/*,.wav,.flac,.mp3,.ogg,.m4a,.mp4,.webm')+'"></label></div>';
+ return '<div><label class="drop" tabindex="0" data-drop="'+key+'">'+icon('M4 14v5h16v-5M12 16V4M7 9l5-5 5 5')+'<b>'+label+'</b><span>Drop or choose '+(key==='base_preset'?'.at5p preset':key==='presets'?'.vstpreset files':key==='impulses'?'impulse responses':multi?'one or more takes':'a local audio file')+'</span><input type="file" id="'+key+'" hidden '+(multi?'multiple':'')+' accept="'+(key==='base_preset'?'.at5p':key=='presets'?'.vstpreset':'audio/*,.wav,.flac,.mp3,.ogg,.m4a,.mp4,.webm')+'"></label></div>';
 }
 const generations=new Map();
 const loading=new Map();
@@ -337,7 +337,7 @@ function updateDrop(k){
 function bindDrops(){
  $$('[data-drop]').forEach(el=>{
   const k=el.dataset.drop,field=$('#'+k);updateDrop(k);
-  if(k==='impulses'||(k==='reference'&&task==='compare')||(k==='di'&&mode==='audio'&&task==='scan')){
+  if(['impulses','base_preset','cabinet_ir'].includes(k)||(k==='reference'&&task==='compare')||(k==='di'&&mode==='audio'&&task==='scan')){
    const clear=document.createElement('button');clear.className='tiny clearfile';clear.textContent='Clear selection';el.after(clear);
    clear.onclick=()=>{startSelection(k);loading.delete(k);el.classList.remove('full');el.querySelector('span').textContent='Drop or choose a local file';if(k==='di'&&$('#saved'))$('#saved').value=''};
   }

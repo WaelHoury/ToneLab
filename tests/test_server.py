@@ -44,6 +44,17 @@ class LocalServer(Isolated):
         with self.assertRaises(ValueError):
             desktop.allowed_file(job["id"], "job.json")
 
+    def test_preset_introspection_uses_local_upload_without_loading_a_plugin(self):
+        from tests import synthetic
+
+        raw = synthetic.template().encode()
+        key = self.call("upload?ext=.at5p", raw)["key"]
+        values = self.call("controls", dict(key=key))
+        self.assertIn("RackMaster/Slot1.DelayTime", values)
+        self.assertNotIn("AmpA/Amp.ToneModelGUID", values)
+        self.call("controls", dict(key=self.upload()), 400)
+        self.assertFalse(desktop.jobs)
+
     def test_new_tools_run_from_the_browser(self):
         self.assertEqual(self.call("host", {}), dict(running=False))
         self.assertEqual(self.call("host", dict(action="stop"))["running"], False)

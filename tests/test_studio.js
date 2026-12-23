@@ -85,12 +85,21 @@ async function test(){
  await run("run()");
  assert.deepEqual(JSON.parse(JSON.stringify(sent)),{task:'match',mode:'at5',chain:'auto',stereo_ir:false,amps:['auto','Second amp'],models:[]});
  clearTimeout(run("timer"));
+ assert.match(chain,/Read controls/);
+ assert.match(chain,/edit_fixed_pedals/);
+ assert.match(chain,/blind_review/);
+ assert.match(chain,/harmonic_ir/);
+ fields.set('#edit_ir_bands',{value:'[{"hz":1500,"db":-2,"octaves":0.1}]'});
+ assert.equal(run("(()=>{const r={};readEdits(r);return r.ir_bands[0].hz})()"),1500);
+ fields.set('#edit_ir_bands',{value:'[invalid]'});
+ assert.throws(()=>run('readEdits({})'),/Check JSON/);
+ fields.delete('#edit_ir_bands');
  selected=[consent];
  run("task='reamp';mode='tonex';api=async k=>k==='submit'?{id:'sample'}:{status:'failed',message:'Bad preset'}");
  await run("run()");
  assert.equal(consent.checked,false);
  clearTimeout(run("timer"));
  assert.equal(run("new Set(Array.from({length:64},(_,i)=>takeLetter(i))).size"),64);
- console.log("Studio checks passed, including 2.1 panels, pending uploads and escaping");
+ console.log("Studio checks passed, including 2.2 panels, pending uploads and escaping");
 }
 test().catch(err=>{console.error(err);process.exitCode=1});

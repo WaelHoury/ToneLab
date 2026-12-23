@@ -11,7 +11,7 @@ from scipy import signal
 
 from audioio import local_audio, wav
 from config import SR, VERSION, dump, read, safe
-from dsp import combine, design_ir, rnd, score
+from dsp import combine, convolve, design_ir, rnd, score
 from musician import interpret, listening_profile, objective_target
 
 
@@ -20,6 +20,9 @@ RINGING = 0.6  # Share of picks that start while the previous note still sounds.
 
 
 def validate(r):
+    from refinement import validate_precision
+
+    validate_precision(r)
     task = r["task"]
     mode = r.get("mode", "audio")
     for key in ("align", "search", "use_preferences", "sweep", "retouch"):
@@ -38,7 +41,12 @@ def validate(r):
             raise ValueError(
                 "Direct adjustments need full audio exports with rig search and ambience off."
             )
-        if not (r.get("direction") or r.get("use_preferences") or r.get("attack_bias")):
+        if not (
+            r.get("direction")
+            or r.get("use_preferences")
+            or r.get("attack_bias")
+            or r.get("review")
+        ):
             raise ValueError("Enter a tone request or select listening preferences.")
     if r.get("search") and (task != "match" or (mode != "at5" and r.get("budget", 24) < 1)):
         raise ValueError("Choose Match and at least one search trial.")
@@ -426,8 +434,15 @@ class Studio:
 
     def cabinet(self, audio, desc, amount, cab):
         """One shared response, or left and right fitted separately."""
+        from precision import refine
+
         if not self.r.get("stereo_ir"):
-            return design_ir(self.training, desc, amount, cab, self.opt("tilt", 0))
+            h, curve = design_ir(self.training, desc, amount, cab, self.opt("tilt", 0))
+            if not (self.r.get("harmonic_ir") or self.r.get("ir_bands")):
+                return h, curve
+            info = dict(average=curve)
+            (h,) = refine(self.r, self.fit_ref, convolve(audio, h), [h], info, amount)
+            return h, info
         from stereo import design_pair
 
         h, d = design_pair(
@@ -435,6 +450,8 @@ class Studio:
             self.training,
         )
         average = np.round((np.array(d["left"]) + d["right"]) / 2, 2).tolist()
+        if self.r.get("harmonic_ir") or self.r.get("ir_bands"):
+            (h,) = refine(self.r, self.fit_ref, convolve(audio, h), [h], d, amount)
         return h, dict(d, average=average)
 
     def pick_report(self, x, data):

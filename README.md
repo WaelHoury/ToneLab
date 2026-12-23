@@ -23,6 +23,10 @@ ToneLab is a local studio for guitarists, producers, and AI assistants. Give it 
 
 **Start with audio files.** The core runs on your computer with Python and a browser. You can try it without a guitar, a plugin, an account, or an AI subscription.
 
+## Precision matching in 2.2
+
+[Refine a saved AmpliTube rig](docs/precision.md), lock device controls, choose specific pedals, import a cabinet response, or fit individual harmonics. Recording diagnostics can flag repeated audio blocks before matching. Blind review rounds keep the source and listening feedback separate and can seed the next revision.
+
 ## Quick start
 
 [Download and extract the source ZIP](https://github.com/WaelHoury/ToneLab/releases/latest) or clone this repository. On Windows, install 64-bit Python 3.11 and open PowerShell in the folder containing `app.py`.

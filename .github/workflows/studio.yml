@@ -39,7 +39,7 @@ jobs:
         run: |
           node tests/test_studio.js
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          python -m unittest tests.test_server -v
+          python -m unittest tests.test_server tests.test_precision -v
       - name: Run the full regression suite on manual builds
         if: github.event_name == 'workflow_dispatch'
         working-directory: packaged/ToneLab

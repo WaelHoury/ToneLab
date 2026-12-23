@@ -47,7 +47,7 @@ TEMPLATES = BASE / "templates"
 INDEX = DATA / "index.sqlite"
 SR = 48000
 ANALYSIS_VERSION = 2
-VERSION = "2.1.0"
+VERSION = "2.2.0"
 
 
 def audio_only():

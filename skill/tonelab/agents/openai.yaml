@@ -1,4 +1,4 @@
 interface:
-  display_name: "ToneLab 2.1"
+  display_name: "ToneLab 2.2"
   short_description: "Match guitar tones offline, pick by pick, up to a full amp chain"
   default_prompt: "Use $tonelab to compare my guitar take with a reference, then audition the closest versions locally."

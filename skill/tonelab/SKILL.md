@@ -3,7 +3,11 @@ name: tonelab
 description: Use ToneLab for guitar tone reverse engineering, complete AmpliTube chain search with one or two amps and pedals, left/right cabinet fitting, pick-by-pick matching of ringing arpeggios, tempo-true pitch shifting, mono compatibility repair, note alignment, local song excerpts, cabinet and effect matching, listening preferences, reference analysis, guitar DI profiles, TONEX catalog and sound searches, offline reamping, AmpliTube tone reconstruction, cabinet IR fitting, effects estimates and blind, level-matched auditions. Use for improving an existing guitar match or evaluating a specific passage.
 ---
 
-# ToneLab 2.1
+# ToneLab 2.2
+
+For existing .at5p presets, use `controls FILE` and refine a copy with base_preset, controls and vary. For native chain searches inspect device names and saved parameters before using amp_controls or fixed_pedals. Use harmonic_ir on sustained single notes with common pitches, ir_bands for narrow corrections, and cleanup set to inspect before repair. See [precision controls and listening](references/studio.md#precision-and-review).
+
+When the user requests independent agent feedback, set blind_review and follow the review steps in the field guide. Keep the reviewer blind to identities, scores and earlier opinions.
 
 Run `py -3.11 -B "<skill-dir>/scripts/tonelab.py" doctor` on Windows. The helper also accepts a normal Python 3.11 interpreter and TONELAB_APP pointing to app.py. Use `history`, `show SESSION`, `index`, or `catalog "amp:Marshall" --category CLEAN --amps` when useful. The catalog is metadata. A model must pass audio and recall checks before describing it as usable.
 

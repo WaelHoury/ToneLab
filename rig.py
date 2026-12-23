@@ -243,6 +243,17 @@ def build(m, p, ir=None, fx=None, title="Audition", pickup="Neck"):
         DecayTime=num(fx.get("decay", 1.9)),
         Mix=num(fx.get("room", 0)),
     )
+    for index, key, option in (
+        (1, "Mode", "delay_mode"),
+        (1, "Filter", "delay_filter"),
+        (2, "Color", "reverb_color"),
+        (2, "Density", "reverb_density"),
+    ):
+        if option in fx:
+            slot = rack.find("Slot" + str(index))
+            if key not in slot.attrib:
+                raise ValueError(f"{key} is unavailable on the template rack.")
+            slot.set(key, str(fx[option]))
     return r
 
 
@@ -323,6 +334,13 @@ def verify_recall(expected, returned):
             path = "RackMaster/Slot" + str(i)
             if expected.find(path).get("Bypass") == "0":
                 check(path, numbers=settings)
+                extra = ((), ("Mode", "Filter"), ("Density", "Color"))[i]
+                for key in extra:
+                    if key in expected.find(path).attrib:
+                        if key == "Mode":
+                            check(path, flags=(key,))
+                        else:
+                            check(path, numbers=[(key, 0.1)])
     if expected.find("CabA").get("Bypass") == "0":
         check("CabA/Cab", numbers=[("Volume", 0.02)])
         for key in ("CustomIRBufferL", "CustomIRBufferR"):

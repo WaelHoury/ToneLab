@@ -340,6 +340,9 @@ def run_cli(req):
         summary={
             k: res[k]
             for k in (
+                "blind_review",
+                "recordings",
+                "review",
                 "calibration",
                 "preparation",
                 "song",
@@ -383,12 +386,17 @@ def devices():
     return dict(
         support=p.support(),
         pedals={
-            k: dict(kind=d["kind"], seen=d["seen"], ranges=d["ranges"])
+            k: dict(kind=d["kind"], id=d["id"], seen=d["seen"], ranges=d["ranges"])
             for k, d in p.devices.items()
             if d["kind"] in ("acoustic", "compressor", "eq", "drive")
         },
         amps={
-            k: dict(controls=sorted(d["controls"]), styles=d["styles"], seen=d["seen"])
+            k: dict(
+                controls=sorted(d["controls"]),
+                styles=d["styles"],
+                seen=d["seen"],
+                parameters=d["attrib"],
+            )
             for k, d in p.amps.items()
         },
         note="Use amp names in 'amps'. TONEX models come from the catalog command.",
@@ -433,7 +441,7 @@ def check_job(req):
     d["missing_options"] = [v["option"] for v in lack]
     d["missing_files"] = [
         str(p)
-        for k in ("reference", "di", "wet", "presets", "impulses")
+        for k in ("reference", "di", "wet", "presets", "impulses", "base_preset", "cabinet_ir")
         for p in (req.get(k) if isinstance(req.get(k), list) else [req.get(k)])
         if p and str(p).strip() and not _present(p)
     ]
@@ -461,6 +469,14 @@ def main():
         sub.add_parser(key)
     a = sub.add_parser("capabilities", help="Every job option, limit and example as JSON")
     a.add_argument("--devices", action="store_true", help="List pedals and amps in your presets")
+    a = sub.add_parser(
+        "revision", help="Draft a follow-up job from blind feedback without rendering."
+    )
+    a.add_argument("session")
+    a.add_argument("choice")
+    a.add_argument("direction")
+    a.add_argument("--notes", default="")
+    sub.add_parser("controls", help="Inspect editable AT5 preset fields").add_argument("preset")
     sub.add_parser("check", help="Validate a job file without running it").add_argument("job")
     for key in ("song", "tune", "benchmark", "demo"):
         sub.add_parser(key).add_argument("value")
@@ -565,6 +581,14 @@ def main():
         d = options.capabilities()
         if args.devices:
             d = devices()
+    if args.cmd == "revision":
+        from listening import revision
+
+        d = revision(args.session, args.choice, args.direction, args.notes)
+    if args.cmd == "controls":
+        from refinement import controls, read_preset
+
+        d = controls(read_preset(args.preset))
     if args.cmd == "check":
         try:
             job = (

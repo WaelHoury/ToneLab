@@ -125,7 +125,7 @@ def metric_hints(d):
 class Session(Studio):
     def __init__(self, req, folder, progress, persistent=False):
         limits(req)
-        self.r = req
+        self.r = dict(req)
         # Only the job worker shares a warm plugin. Direct use keeps a private one.
         self.persistent = persistent
         self.host = None
@@ -353,6 +353,10 @@ class Session(Studio):
         ready(r)
         self.note("Reading local audio", 0.02)
         self.check_cancel()
+        if r.get("review"):
+            from listening import feedback
+
+            self.result["review"] = feedback(r)
         self.setup_studio()
         self.common_window()
         if self.task in ("pitch", "mono"):
@@ -385,6 +389,8 @@ class Session(Studio):
                 else:
                     probe = x[: len(self.split(self.ref)[0])]
             self.di = mono(x, self.warnings, probe)
+            if r.get("cleanup"):
+                self.di = self.clean(self.di, "DI")
             if self.di.std() < 1e-6:
                 raise ValueError("DI is silent. Select the active input channel.")
             self.fingerprint = hashlib.sha256(self.di.tobytes()).hexdigest()[:16]
@@ -438,6 +444,10 @@ class Session(Studio):
             self.result["listening_note"] = (
                 "Match playback levels after rendering. Raw DI and preset gain are unchanged."
             )
+        if r.get("blind_review"):
+            from listening import prepare
+
+            prepare(self)
         self.timings["total_s"] = rnd(time.perf_counter() - self.start)
         self.result["artifacts"] = [
             p.name
@@ -497,6 +507,11 @@ class Session(Studio):
         e = effects(x)
         d = e["delay"] or {}
         return dict(
+            **{
+                k: self.r[k]
+                for k in ("delay_mode", "delay_filter", "reverb_color", "reverb_density")
+                if k in self.r
+            },
             ms=self.opt("ms", clamp(d.get("ms", 325), 50, 900)),
             delay=self.opt("delay", 7 if d.get("confidence") == "strong" else 0),
             feedback=self.opt("feedback", clamp(d.get("feedback_hint_pct") or 16, 0, 45)),
@@ -574,6 +589,24 @@ class Session(Studio):
                 f"{name} is very quiet ({peak:.1f} dBFS peak). Check the noise floor."
             )
 
+    def clean(self, x, name):
+        from precision import cleanup
+
+        y, stats = cleanup(x, self.r["cleanup"], self.r.get("block_sizes"))
+        self.result.setdefault("recordings", []).append(dict(name=name, **stats))
+        if stats["edited"]:
+            self.add(name + " · original", x, "original")
+        if stats["click_count"]:
+            self.warnings.append(
+                f"{name} · {stats['click_count']} isolated click candidates ({stats['mode']})."
+            )
+        if stats["repeated_blocks"]:
+            self.warnings.append(
+                f"{name} · {stats['repeated_blocks']} repeated buffers. "
+                + ("Smoothed joins on a copy." if stats["smoothed_joins"] else "No joins changed.")
+            )
+        return y
+
     def from_files(self):
         wet = self.r.get("wet", [])
         if not wet:
@@ -598,6 +631,8 @@ class Session(Studio):
                     raise
                 self.excluded.append(dict(name=name, reason=str(exc)))
                 continue
+            if self.r.get("cleanup"):
+                x = self.clean(x, name)
             self.input_level(name, x)
             if self.task in ("compare", "scan"):
                 d = self.add(name, x)
@@ -784,7 +819,14 @@ class Session(Studio):
                 kind="Cabinet" if self.r.get("amp_only") else "Post EQ",
             )
             if isinstance(curve, dict):
-                out["stereo_ir"] = curve
+                if "left" in curve:
+                    out["stereo_ir"] = curve
+                if "harmonics" in curve:
+                    out["harmonics"] = curve["harmonics"]
+                    if out["harmonics"].get("reason"):
+                        self.warnings.append(out["harmonics"]["reason"])
+                if "bands" in curve:
+                    out["ir_bands"] = curve["bands"]
             if out["held"] and d["held"] and out["held"]["error"] > d["held"]["error"]:
                 self.warnings.append(
                     name

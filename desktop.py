@@ -49,12 +49,17 @@ def submit(req):
 
     def local(item, plugin=False):
         path = resolve(item["key"])
-        if plugin != path.lower().endswith(".vstpreset"):
+        if path.lower().endswith(".at5p") or plugin != path.lower().endswith(".vstpreset"):
             raise ValueError("Unexpected file type")
         labels[path] = safe(item["name"], 100)
         return path
 
-    for key in ["reference", "di"]:
+    if "base_preset" in req:
+        path = resolve(req["base_preset"]["key"])
+        if not path.lower().endswith(".at5p"):
+            raise ValueError("Choose a trusted AT5 preset.")
+        req["base_preset"] = path
+    for key in ["reference", "di", "cabinet_ir"]:
         if key in req:
             req[key] = local(req[key])
     if "impulses" in req:
@@ -159,7 +164,7 @@ class Handler(BaseHTTPRequestHandler):
         if not 0 < n <= 512 * 1024**2:
             raise ValueError("Choose a local file under 512 MB or trim it first.")
         ext = url.parse_qs(url.urlparse(self.path).query)["ext"][0].lower()
-        if ext not in FORMATS | {".vstpreset"}:
+        if ext not in FORMATS | {".vstpreset", ".at5p"}:
             raise ValueError("Choose a supported file format.")
         temp = MEDIA / (secrets.token_hex(16) + ".part")
         h = hashlib.sha256()
@@ -191,7 +196,7 @@ class Handler(BaseHTTPRequestHandler):
             op = url.urlparse(self.path).path
             if op == "/upload":
                 ext = url.parse_qs(url.urlparse(self.path).query).get("ext", [""])[0].lower()
-                if ext not in FORMATS | {".vstpreset"}:
+                if ext not in FORMATS | {".vstpreset", ".at5p"}:
                     if 0 < n <= 131072:
                         self.rfile.read(n)
                     raise ValueError("Choose a supported file format.")
@@ -215,6 +220,10 @@ class Handler(BaseHTTPRequestHandler):
                 if r.get("action", "status") == "stop":
                     return self.send(renderhost.stop(wait=20))
                 return self.send(renderhost.status())
+            if op == "/controls":
+                from refinement import controls, read_preset
+
+                return self.send(controls(read_preset(resolve(r["key"]))))
             if op == "/devices":
                 return self.send(app.devices())
             if op == "/catalog":

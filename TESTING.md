@@ -2,7 +2,13 @@
 
 This build was exercised on Windows with Python 3.11.6. Run the commands in [the studio guide](docs/guide.md#verify-the-build) from a clean source directory. Use a private test data directory for manual experiments. All packaged fixtures are generated locally. No IK files, accounts or real presets are needed for the automated tests.
 
-## Results on this machine
+## Version 2.2 checks
+
+Run `python -m unittest tests.test_precision tests.test_server -v` and `node tests/test_studio.js` from the unpacked source archive. The precision tests use local fixtures and a stand-in plugin. They cover clean and damaged inputs, recovery of a known EQ change, abstention when there are no shared notes, preset import, locked devices, selected trials, unchanged source files, exact cabinet data on recall, anonymized review and the next revision draft. The local server tests include uploading a preset and inspecting its controls without loading a plugin.
+
+An offline Windows integration check used AmpliTube 5.10.8, a nine-second private DI, a previous render of that DI and a single-path preset with a native amp and a custom cabinet. The session made seven render calls, tested two gain settings, kept the existing cabinet when the harmonic correction did not help and verified a serialized preset. It exported the cabinet, two anonymous samples, the reference and the review brief. This checks preset handling and repeatability. It does not measure similarity to an artist or establish an improvement on other rigs. No private inputs or renders are distributed.
+
+## Version 2.1 results on this machine
 
 | Test | Result |
 | --- | --- |

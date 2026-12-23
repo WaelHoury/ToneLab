@@ -1,4 +1,6 @@
-# ToneLab 2.1 studio guide
+# ToneLab 2.2 studio guide
+
+[Precision matching and preset import](precision.md) covers individual harmonics, control locks, recording diagnostics and independent review.
 
 [Overview](../README.md) · [First match](#a-first-match-in-five-minutes) · [Modules](#the-ten-modules) · [Plugin setup](#choose-a-connection) · [CLI](#command-line-and-codex) · [Tests](#verify-the-build)
 
@@ -113,7 +115,7 @@ python app.py benchmark new-demo-folder/suite.json
 
 “Snappy” raises the pick attack. “Smooth” softens the edge of the tone and leaves the attack alone. “Softer attack” lowers it.
 
-See the [2.1 field guide](../skill/tonelab/references/studio.md) for job formats and examples. Whole-phrase measurements keep the analysis-v2 scale and older session reports still open. Scores that include individual picks are lower or higher than 2.0 scores of the same take, so compare takes again in one session. Recipes from 2.0 keep their original sound.
+See the [2.2 field guide](../skill/tonelab/references/studio.md) for job formats and examples. Whole-phrase measurements keep the analysis-v2 scale and older session reports still open. Scores that include individual picks are lower or higher than 2.0 scores of the same take, so compare takes again in one session. Recipes from 2.0 keep their original sound.
 
 ## Choose a connection
 
