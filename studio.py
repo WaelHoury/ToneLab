@@ -11,7 +11,7 @@ from scipy import signal
 
 from audioio import local_audio, wav
 from config import SR, VERSION, dump, read, safe
-from dsp import combine, convolve, design_ir, rnd, score
+from dsp import combine, design_ir, rnd, score
 from musician import interpret, listening_profile, objective_target
 
 
@@ -434,14 +434,14 @@ class Studio:
 
     def cabinet(self, audio, desc, amount, cab):
         """One shared response, or left and right fitted separately."""
-        from precision import refine
+        from precision import fit_cabinet
 
         if not self.r.get("stereo_ir"):
             h, curve = design_ir(self.training, desc, amount, cab, self.opt("tilt", 0))
             if not (self.r.get("harmonic_ir") or self.r.get("ir_bands")):
                 return h, curve
             info = dict(average=curve)
-            (h,) = refine(self.r, self.fit_ref, convolve(audio, h), [h], info, amount)
+            (h,) = fit_cabinet(self, [audio], [h], info, amount)
             return h, info
         from stereo import design_pair
 
@@ -451,7 +451,7 @@ class Studio:
         )
         average = np.round((np.array(d["left"]) + d["right"]) / 2, 2).tolist()
         if self.r.get("harmonic_ir") or self.r.get("ir_bands"):
-            (h,) = refine(self.r, self.fit_ref, convolve(audio, h), [h], d, amount)
+            (h,) = fit_cabinet(self, [audio], [h], d, amount)
         return h, dict(d, average=average)
 
     def pick_report(self, x, data):
@@ -553,22 +553,29 @@ class Studio:
             self.follow(self.di)
         return a, b
 
-    def objective(self, training_audio, desc=None):
+    def objective(self, training_audio, desc=None, *, tilt=None, raw=False):
+        def adjusted(target):
+            if tilt is None:
+                return target
+            return dict(target, spectrum=target["spectrum"] + tilt)
+
         if not self.passages:
-            fit = score(self.training, desc or self.desc(training_audio), self.focus)
-            return self.blend(fit, self.picks[0], training_audio)
+            target = self.desc(self.fit_ref) if raw else adjusted(self.training)
+            fit = score(target, desc or self.desc(training_audio), self.focus)
+            return fit if raw else self.blend(fit, self.picks[0], training_audio)
         start = 0
         rows = []
-        for p, _, target in self.region_targets:
+        for p, original, target in self.region_targets:
             if p["role"] != "fit":
                 continue
             end = start + round(p["seconds"] * SR)
             y = training_audio[start:end]
             if y.std() < 1e-6:
                 raise ValueError("Silent fitting passage · " + p["name"])
-            rows.append(score(target, self.desc(y), self.focus))
+            rows.append(score(original if raw else adjusted(target), self.desc(y), self.focus))
             start = end
-        return self.blend(aggregate(rows), self.picks[0], training_audio)
+        fit = aggregate(rows)
+        return fit if raw else self.blend(fit, self.picks[0], training_audio)
 
     def evaluate_regions(self, x):
         rows = []

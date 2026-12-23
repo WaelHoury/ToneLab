@@ -79,7 +79,14 @@ def controls(root):
         for node in [bank, *bank]:
             path = bank.tag if node is bank else bank.tag + "/" + node.tag
             if NODE.fullmatch(path):
+                dual = root.find("Chain").get("Preset") == "Chain12"
+                if not dual and bank.tag in {"AmpB", "CabB", "RackB", "LoopFxB"}:
+                    continue
                 for k, v in node.attrib.items():
+                    if path == "Studio" and (
+                        k.startswith("Cab3_") or not dual and k.startswith("Cab2_")
+                    ):
+                        continue
                     if editable(k, v):
                         result[path + "." + k] = v
     return result
@@ -193,7 +200,11 @@ def run(s):
         locked=req.get("controls", {}), searched=list(trials), changes={}
     )
     s.note("Checking the original preset", 0.14)
-    baseline = host.render(s.di, original)
+    baseline = host.stable(s.di, original)
+    if np.max(abs(baseline)) > 0.999:
+        s.warnings.append(
+            "Original preset exceeds the output ceiling. Check Output.Output on the edited copy."
+        )
     if rig.gain_only(s.di, baseline):
         raise rig.Rejected("Original preset only changed DI gain.")
     clip = s.add("Original preset", baseline, "baseline")
@@ -223,27 +234,49 @@ def run(s):
         root = winner
     if improve:
         info = details["cabinet"] = {}
+        initial = [embedded(root, k) for k in sides]
+        evaluated = [(initial, root, best)]
+
+        def render(filters):
+            for seen, _, audio in evaluated:
+                if filters is seen:
+                    return audio
+            test = deepcopy(root)
+            for k, h in zip(sides, filters, strict=True):
+                replace_ir(test, k, h)
+            audio = host.render(x, test)
+            evaluated.append((filters, test, audio))
+            return audio
+
+        def judge(filters):
+            # The requested direction is applied later as explicit bells.
+            return s.objective(render(filters), raw=True)["error"]
+
         irs = refine(
             dict(req, ir_bands=bands),
             s.fit_ref,
             best,
-            [embedded(root, k) for k in sides],
+            initial,
             info,
             s.opt("strength", 0.85),
+            judge=judge,
         )
-        test = deepcopy(root)
-        for k, h in zip(sides, irs):
-            replace_ir(test, k, h)
-        value = s.objective(host.render(x, test))["error"]
-        info.update(before=error, after=value, accepted=bool(bands or value < error))
+        value = s.objective(render(irs))["error"]
+        info.update(before=error, after=value, accepted=irs is not initial)
         if info["accepted"]:
-            root = test
+            root = next(test for seen, test, _ in evaluated if seen is irs)
         if info.get("harmonics", {}).get("reason"):
             s.warnings.append(info["harmonics"]["reason"])
     root.set("GUID", str(uuid.uuid4()))
     s.note("Checking serialized preset recall", 0.82)
     data = ET.tostring(root, encoding="utf-8", xml_declaration=True)
-    y = host.stable(s.di, ET.fromstring(data), ceiling=0.999)
+    try:
+        y = host.stable(s.di, ET.fromstring(data), ceiling=0.999)
+    except rig.Headroom as exc:
+        output = float(root.find("Output").get("Output", 1))
+        raise rig.Rejected(
+            f"Insufficient output headroom. Set Output.Output in controls to about {output * 0.94 / exc.peak:.5g} or less."
+        ) from exc
     if rig.gain_only(s.di, y):
         raise rig.Rejected("Refined preset only changed DI gain.")
     c = s.add("Refined preset", y, preset="ToneLab-01.at5p")
@@ -289,8 +322,8 @@ def validate_precision(r):
                 + ", ".join(sorted(ignored))
                 + "."
             )
-        if r.get("budget", 48) < 6:
-            raise ValueError("Preset recall needs a budget of at least 6.")
+        if r.get("budget", 48) < 9:
+            raise ValueError("Preset recall needs a budget of at least 9.")
     for key in ("controls", "vary"):
         if key in r:
             values = r[key]
@@ -317,9 +350,10 @@ def validate_precision(r):
                     raise ValueError("Invalid trial or control value for " + k)
     if set(r.get("controls", {})) & set(r.get("vary", {})):
         raise ValueError("A fixed control cannot also vary.")
-    if base and sum(map(len, r.get("vary", {}).values())) + 6 + int(
-        bool(r.get("harmonic_ir") or r.get("ir_bands") or r.get("review") or r.get("direction"))
-    ) > r.get("budget", 48):
+    extra = int(bool(r.get("harmonic_ir"))) + int(
+        bool(r.get("ir_bands") or r.get("review") or r.get("direction"))
+    )
+    if base and sum(map(len, r.get("vary", {}).values())) + 9 + extra > r.get("budget", 48):
         raise ValueError("Raise budget for the requested trials and recall.")
     if "ir_bands" in r:
         bands = r["ir_bands"]

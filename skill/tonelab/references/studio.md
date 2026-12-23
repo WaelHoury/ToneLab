@@ -116,7 +116,7 @@ Document the number of real performances, the known processing, any abstentions 
 
 ## Precision and review
 
-Use `controls path/to/preset.at5p` to discover existing numeric and switch fields. In AT5 Match, give base_preset instead of chain or models to preserve a saved rig. Put exact field names and values in controls. Put only fields to explore in vary, each with a list of candidate values. The rest remain unchanged. Allow at least six renders plus the trials and one extra for a cabinet edit. Review the original and the verified copy. Chain11 and Chain12 are supported.
+Use `controls path/to/preset.at5p` to discover existing numeric and switch fields. In AT5 Match, give base_preset instead of chain or models to preserve a saved rig. Put exact field names and values in controls. Put only fields to explore in vary, each with a list of candidate values. The rest remain unchanged. Allow nine renders plus the trials, one extra for harmonic fitting and one for explicit EQ or direction. Review the original and the verified copy. Chain11 and Chain12 are supported.
 
 For a new chain, use capabilities --devices. Lock parameters in amp_controls keyed by the native amp name and exact saved field names. fixed_pedals takes ordered objects with device and settings. pedals limits additional choices. Set ambience to use delay_mode, delay_filter, reverb_color and reverb_density. cabinet_ir supplies the first cabinet for a single chain or imported preset.
 

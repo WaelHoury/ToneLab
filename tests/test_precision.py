@@ -38,6 +38,31 @@ class Recordings(Isolated):
         self.assertLess(abs(fixed[20000, 0] - fixed[19999, 0]), 0.05)
         np.testing.assert_array_equal(fixed[:, 1], fixed[:, 0] * 0.5)
 
+    def test_repeated_buffers_checked_at_source_rate(self):
+        x = self.x[:88200].copy()
+        x[9999] += 0.25
+        x[10128:10384] = np.tile(x[10000:10128], 2)
+        p = self.root / "source.wav"
+        sf.write(p, x, 44100, subtype="FLOAT")
+        for mode in ("inspect", "repair"):
+            _, d = self.job("profile", seconds=2, di=str(p), cleanup=mode, block_sizes=[128])
+            report = d["recordings"][0]
+            self.assertEqual(report["sample_rate"], 44100)
+            self.assertEqual(report["repeated_blocks"], 2)
+            self.assertEqual(report["events"][0]["sample"], 10000)
+            self.assertEqual(report["edited"], mode == "repair")
+            self.assertTrue(all(c["duration"] == 2 for c in d["clips"]))
+
+    def test_inspection_does_not_change_resampling_at_a_shared_boundary(self):
+        from audioio import load
+
+        p = self.root / "long.wav"
+        sf.write(p, self.x[:88200], 44100, subtype="FLOAT")
+        short = self.save("short", self.x[:48000])
+        f, d = self.job("compare", seconds=2, wet=[str(p), short], cleanup="inspect")
+        take = sf.read(f / d["clips"][0]["file"], always_2d=True, dtype="float32")[0]
+        np.testing.assert_array_equal(take, load(p, duration=2)[:48000])
+
     def test_single_sample_click_is_local(self):
         x = np.linspace(0.01, 0.05, 4800, dtype="float32")
         x[1000] = 0.8
@@ -45,6 +70,15 @@ class Recordings(Isolated):
         self.assertEqual(d["click_count"], 1)
         self.assertLess(y[1000], 0.05)
         np.testing.assert_array_equal(np.flatnonzero(y != x), [1000])
+
+    def test_zero_crossing_and_digital_silence(self):
+        x = np.full(1200, 0.1, dtype="float32")
+        x[200] = 0
+        x[600:720] = 0
+        y, stats = precision.cleanup(x, "repair")
+        self.assertTrue(stats["edited"])
+        self.assertEqual(y[200], x[199])
+        np.testing.assert_array_equal(y[600:720], x[600:720])
 
     def test_clean_and_silent_audio_are_untouched(self):
         for x in (self.x[:48000], np.zeros(48000), np.ones(48000) * 0.01):
@@ -63,6 +97,66 @@ class Recordings(Isolated):
         db = 20 * np.log10(abs(np.fft.rfft(h, 48000)))
         self.assertAlmostEqual(db[2100], -4, delta=0.1)
         self.assertAlmostEqual(db[900], 0, delta=0.1)
+
+    def test_pitch_gain_is_not_eq_and_target_bias_is_preserved(self):
+        groups = {k: (f, np.arange(6) * -3.0, 20) for k, f in enumerate((220, 330))}
+        moved = {k: (f, db + (6 if k else -4), n) for k, (f, db, n) in groups.items()}
+        with patch.object(precision, "partials", side_effect=[groups, moved]):
+            curve, stats = precision.residual(None, None, 69, 1)
+        self.assertTrue(stats["applied"])
+        np.testing.assert_allclose(curve, 0, atol=1e-8)
+        bias = np.clip(np.log2(precision.CENTERS / 1200), -2, 2) * 2
+        shifted = {
+            k: (f, db + np.interp(np.log(f * np.arange(1, 7)), np.log(precision.CENTERS), bias), n)
+            for k, (f, db, n) in moved.items()
+        }
+        with patch.object(precision, "partials", side_effect=[groups, shifted]):
+            curve, _ = precision.residual(None, None, 69, 1, bias)
+        np.testing.assert_allclose(curve, 0, atol=1e-8)
+
+    def test_worse_auto_eq_is_dropped_before_explicit_eq(self):
+        bands = [dict(hz=800, db=2, octaves=0.2)]
+        base = [np.r_[0.3, np.zeros(2047)]]
+        info = {}
+
+        def judge(filters):
+            return 1 if filters is base else 2
+
+        with patch.object(
+            precision, "residual", return_value=(np.ones_like(precision.GRID), {"applied": True})
+        ):
+            out = precision.refine(
+                dict(harmonic_ir=True, ir_bands=bands), None, None, base, info, 1, judge=judge
+            )
+        self.assertFalse(info["harmonics"]["applied"])
+        np.testing.assert_array_equal(
+            out, precision.corrected(base, np.zeros_like(precision.GRID), bands, {})
+        )
+
+    def test_harmonic_fold_uses_its_own_reference_and_tilt(self):
+        from dsp import describe
+
+        x = self.x[:48000]
+        ref = describe(x)
+        bias = np.linspace(-1, 1, len(precision.CENTERS))
+        req = dict(harmonic_ir=True, tilt=1)
+        s = SimpleNamespace(
+            r=req,
+            opt=req.get,
+            pick_bias=(bias,),
+            desc=describe,
+            focus="balanced",
+            blend=lambda fit, match, audio: fit,
+        )
+        fold = dict(ref=x, target=ref, match=None)
+        with patch.object(
+            precision, "residual", return_value=(np.ones_like(precision.GRID), {"applied": True})
+        ) as fit:
+            precision.fit_cabinet(s, [x], [np.r_[0.3, np.zeros(2047)]], {}, 1, fold)
+        self.assertIs(fit.call_args.args[0], x)
+        np.testing.assert_allclose(
+            fit.call_args.args[-1], bias + np.clip(np.log2(precision.CENTERS / 1200), -2, 2)
+        )
 
     def test_harmonic_fit_reduces_a_known_residual(self):
         y = self.x[:192000]
@@ -151,7 +245,7 @@ class Devices(Rigged):
         self.assertEqual(float(end[field]), 6.25)
         self.assertTrue(all(v == end[k] for k, v in start.items() if k not in (field, vary)))
         self.same_files(f, c)
-        self.assertEqual(d["plugin_passes"], 6)
+        self.assertEqual(d["plugin_passes"], 7)
         sample = next(k for k, v in d["blind_review"]["samples"].items() if v == c["file"])
         draft = listening.revision(f.name, sample, "less fizz")
         self.assertFalse(draft["allow_plugin"])
@@ -170,6 +264,138 @@ class Devices(Rigged):
         )
         self.same_files(f, d["clips"][-1])
         self.assertTrue(d["refinement"]["cabinet"]["accepted"])
+
+    def test_single_path_studio_must_survive_recall(self):
+        original = refinement.read_preset(self.base)
+        recalled = refinement.read_preset(self.base)
+        refinement.apply(recalled, {"Studio.Cab1_Bus_Level": -12})
+        with self.assertRaisesRegex(rig.Rejected, "Studio"):
+            rig.verify_recall(original, recalled)
+
+    def test_studio_flags_are_compared_to_the_import(self):
+        for flag in ("Bypass", "Mute"):
+            r = refinement.read_preset(self.base)
+            r.find("Studio").set(flag, "1")
+            rig.verify_recall(r, r)
+            with self.assertRaisesRegex(rig.Rejected, "Studio"):
+                rig.verify_recall(r, refinement.read_preset(self.base))
+
+    def test_import_scores_auto_eq_before_applying_direction(self):
+        from studio import Studio
+
+        calls = []
+
+        def check_target(session, audio, **kwargs):
+            calls.append(kwargs.get("raw", False))
+            return Studio.objective(session, audio, **kwargs)
+
+        with (
+            patch("engine.Session.objective", check_target),
+            patch.object(
+                precision,
+                "residual",
+                return_value=(np.ones_like(precision.GRID), {"applied": True}),
+            ),
+        ):
+            _, d = self.job(
+                "match",
+                **self.args,
+                base_preset=str(self.base),
+                direction="less fizz",
+                harmonic_ir=True,
+                budget=11,
+            )
+        self.assertEqual(calls.count(True), 2)
+        self.assertFalse(calls[-1])
+        self.assertTrue(d["refinement"]["cabinet"]["accepted"])
+
+    def test_single_tonex_stock_cab_and_arbitrary_rack(self):
+        r = rig.build(dict(id="clean", name="Clean"), dict(gain=4))
+        r.find("CabA").attrib.update(Bypass="0", CabModel="stock")
+        cab = r.find("CabA/Cab")
+        cab.clear()
+        cab.set("MicLevel", "1")
+        rack = r.find("RackMaster")
+        rack.set("Bypass", "0")
+        eq = rack.find("Slot0")
+        eq.clear()
+        eq.attrib.update(Bypass="0", Band400="1")
+        ET.SubElement(rack, "Slot5", Bypass="0", Mix="25")
+        ET.SubElement(r.find("RackA"), "Slot0", Bypass="0", Level="2")
+        rig.verify_recall(r, r)
+        for path, key in (
+            ("CabA/Cab", "MicLevel"),
+            ("RackMaster/Slot5", "Mix"),
+            ("RackMaster/Slot0", "Band400"),
+            ("RackA/Slot0", "Level"),
+        ):
+            back = ET.fromstring(ET.tostring(r))
+            back.find(path).set(key, "3")
+            with self.subTest(path=path), self.assertRaises(rig.Rejected):
+                rig.verify_recall(r, back)
+
+    def test_dry_recall_tolerance_stays_strict_until_a_time_effect_is_enabled(self):
+        r = refinement.read_preset(self.base)
+        bank = r.find("RackA")
+        ET.SubElement(bank, "Slot0", Bypass="0", Drive="3")
+        chorus = ET.SubElement(bank, "Slot1", Bypass="1", Rate="0.5")
+        self.assertFalse(chain.has_modulation(r))
+        chorus.set("Bypass", "0")
+        self.assertTrue(chain.has_modulation(r))
+
+    def test_hot_original_can_be_fixed_and_bad_final_has_actionable_advice(self):
+        r = refinement.read_preset(self.base)
+        r.find("Output").set("Output", "100")
+        rig.save_preset(r, self.base)
+        args = dict(self.args, base_preset=str(self.base))
+        with self.assertRaisesRegex(rig.Rejected, "Output.Output in controls"):
+            self.job("match", **args)
+        _, d = self.job("match", **args, controls={"Output.Output": 0.1})
+        self.assertTrue(any("Original preset exceeds" in w for w in d["warnings"]))
+        self.assertTrue(d["clips"][-1]["verified"])
+
+    def test_budget_accounts_for_stable_original_and_final(self):
+        with self.assertRaisesRegex(ValueError, "budget"):
+            refinement.validate_precision(
+                dict(
+                    task="match",
+                    base_preset=str(self.base),
+                    budget=9,
+                    vary={"Output.Output": [0.2]},
+                )
+            )
+
+    def test_rack_options_checked_before_plugin_and_recalled(self):
+        with patch.object(rig, "Host") as opened, self.assertRaisesRegex(ValueError, "Mode"):
+            self.job(
+                "match",
+                **self.args,
+                amps=["TestClean"],
+                chain="single",
+                ambience=True,
+                delay_mode="LR",
+            )
+        opened.assert_not_called()
+        template = rig.template("space")
+        template.find("RackMaster/Slot1").attrib.update(Mode="Mono", Filter="2000")
+        template.find("RackMaster/Slot2").attrib.update(Color="5000", Density="80")
+        fx = dict(
+            delay=6,
+            room=5,
+            delay_mode="LR",
+            delay_filter=3200,
+            reverb_color=4000,
+            reverb_density=65,
+        )
+        with patch.object(rig, "template", return_value=template):
+            r = rig.build(dict(id="clean", name="Clean"), dict(gain=4), self.left, fx)
+        self.assertEqual(r.find("RackMaster/Slot1").get("Mode"), "LR")
+        self.assertEqual(r.find("RackMaster/Slot2").get("Density"), "65")
+        rig.verify_recall(r, r)
+        back = ET.fromstring(ET.tostring(r))
+        back.find("RackMaster/Slot1").set("Mode", "Mono")
+        with self.assertRaisesRegex(rig.Rejected, "Mode"):
+            rig.verify_recall(r, back)
 
     def test_invalid_edit_never_opens_plugin(self):
         for key in ("AmpA/Amp.ToneModelGUID", "CabA/Cab.CustomIRBufferL", "AmpA/Amp.Unknown"):

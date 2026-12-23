@@ -243,7 +243,7 @@ function chainResults(d){
  if(c.comparison?.length)out+=panel('Complete chain',table(['Version','Search passage','Reserved','Picks reserved','Mono loss'],c.comparison.map(v=>['<b>'+esc(v.name)+'</b>'+(v.file===c.selected?' '+tag('Selected','good'):v.status==='alternative'?' '+tag('Alternative',''):''),fmt(v.fit),'<b class="good">'+fmt(v.held)+'</b>',fmt(v.picks_held),fmt(v.mono_loss_db,' dB')]))+
   (c.requested==='dual'&&!c.selected?'<p class="bad"><b>No two-amp chain was selected.</b> '+esc(c.second_amp?.reason||'')+(c.alternatives?.length?' The single-amp result is an alternative.':'')+'</p>':'')+
   (c.confidence?'<p>'+[...c.confidence.supports,...c.confidence.limits].map(esc).join('<br>')+'</p>':'')+'<p class="sub">'+c.renders_used+' of '+c.budget+' renders used. Lower is closer. Judge by the reserved column, then listen.</p>',c.confidence?tag(c.confidence.level+' confidence'):'');
- for(const v of d.clips.filter(v=>v.chain))out+=panel(v.name+' · Settings',v.chain.paths.map(chainPath).join('')+'<p>'+esc(['Input '+fmt(v.chain.input_db,' dB'),...Object.entries(v.chain.effects||{}).filter(([,x])=>x).map(([k,x])=>k+' '+fmt(x)),'Output '+fmt(v.chain.output_db,' dB')].join('  →  '))+'</p>',tag('Recall checked','good'));
+ for(const v of d.clips.filter(v=>v.chain))out+=panel(v.name+' · Settings',v.chain.paths.map(chainPath).join('')+'<p>'+esc(['Input '+fmt(v.chain.input_db,' dB'),...Object.entries(v.chain.effects||{}).filter(([,x])=>x).map(([k,x])=>k+' '+(typeof x==='number'?fmt(x):String(x))),'Output '+fmt(v.chain.output_db,' dB')].join('  →  '))+'</p>',tag('Recall checked','good'));
  if(c.unsupported?.length)out+=panel('Not available here',table(['Type','Name','Reason'],c.unsupported.map(v=>[esc(v.kind),esc(v.name),esc(v.reason)])));
  if(c.stages?.length)out+=panel('Chain search log','<details><summary>Inspect '+c.stages.length+' decisions</summary>'+table(['Stage','Rig','Change','Error','Result','Reason'],c.stages.map(v=>[esc(v.stage),esc(v.name),esc(v.change),fmt(v.error),tag(v.status,STAGE[v.status]||''),esc(v.reason||'')]))+'</details>');
  return out;
@@ -262,7 +262,7 @@ function toolResults(d){
 }
 function benchResults(d){
  let out=chainResults(d)+toolResults(d);
- if(d.recordings)out+=panel('Recording diagnostics',table(['File','Repeated blocks','Clicks','Clipped frames','Silent runs','Action'],d.recordings.map(x=>[esc(x.name),fmt(x.repeated_blocks),fmt(x.click_count),fmt(x.clipped_frames),fmt(x.silent_runs.length),x.edited?'Repaired copy':'Unchanged'])));
+ if(d.recordings)out+=panel('Recording diagnostics',table(['File','Source rate','Repeated blocks','Clicks','Clipped frames','Silent runs','Action'],d.recordings.map(x=>[esc(x.name),fmt(x.sample_rate??48000,' Hz'),fmt(x.repeated_blocks),fmt(x.click_count),fmt(x.clipped_frames),fmt(x.silent_runs.length),x.edited?'Repaired copy':'Unchanged'])));
  const fits=d.clips.filter(c=>c.harmonics).map(c=>[c.name,c.harmonics]);
  if(d.refinement?.cabinet?.harmonics)fits.push(['Preset',d.refinement.cabinet.harmonics]);
  if(fits.length)out+=panel('Harmonic fit',table(['Take','Shared pitches','Partials','Result'],fits.map(([name,h])=>[esc(name),fmt(h.pitches),fmt(h.partials),esc(h.reason||(d.refinement?.cabinet?.accepted===false?'Kept original':'Applied'))])));

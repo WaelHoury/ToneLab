@@ -226,7 +226,7 @@ function openTask(key,keep=false){
  let extra='';
  if(task=='profile')extra=grid(input('guitar','Guitar name','','text','placeholder="Your guitar"')+picks+input('volume','Volume · 0–10',10)+input('tone','Tone · 0–10',10))+'<p>Play the same few notes softly, normally and hard, then hold a bend. Record a separate clean DI for each pickup or guitar setting.</p>';
  if(task=='match')extra+=grid(select('focus','Optimize for',{balanced:'Balanced',punch:'Pick attack',sustain:'Sustain'})+input('attack_bias','Extra attack target · dB',0));
- if(mode!='audio')extra+=grid(input('trim','Input trim · dB',0)+(link?input('gain','Starting gain · 0–10',4.5)+picks:''));
+ if(mode!='audio')extra+=grid(input('trim','Input trim · dB',0)+(link?input('gain','Starting gain · 0–10','','number','placeholder="Saved amp gain or TONEX default"')+picks:''));
  if(['ir','match'].includes(task))extra+=grid(input('strength','Filter strength · 0–1.25',.85)+input('tilt','Tilt · dB/octave',0)+(link?input('budget','Control trials · 0–120',12):''))+
   (link?check('custom_ir','Test a replacement cabinet with the TONEX cab off',true):check('amp_only','Amp-only input with no cabinet. Design a cabinet IR instead of a post-EQ filter.'));
  if(link&&task=='match')extra+='<details><summary>Chorus, delay and room</summary><div class="stack">'+check('ambience','Apply ambience to final presets')+'<p>Leave controls blank to use measured clues and conservative defaults.</p>'+grid(input('ms','Delay · ms')+input('delay','Delay mix · %')+input('feedback','Feedback · %')+input('room','Reverb mix · %')+input('decay','Decay · s')+input('chorus','Chorus level'))+'</div></details>';

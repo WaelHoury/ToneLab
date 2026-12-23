@@ -171,6 +171,21 @@ def set_ir(cab, ir, volume=-11.5):
     )
 
 
+def rack_controls(rack, fx):
+    """Validate or apply additional controls on a private template copy."""
+    for index, key, option in (
+        (1, "Mode", "delay_mode"),
+        (1, "Filter", "delay_filter"),
+        (2, "Color", "reverb_color"),
+        (2, "Density", "reverb_density"),
+    ):
+        if option in fx:
+            slot = rack.find("Slot" + str(index))
+            if key not in slot.attrib:
+                raise ValueError(f"{key} is unavailable on the template rack.")
+            slot.set(key, str(fx[option]))
+
+
 def build(m, p, ir=None, fx=None, title="Audition", pickup="Neck"):
     r = template("space")
     r.set("GUID", str(uuid.uuid4()))
@@ -243,17 +258,7 @@ def build(m, p, ir=None, fx=None, title="Audition", pickup="Neck"):
         DecayTime=num(fx.get("decay", 1.9)),
         Mix=num(fx.get("room", 0)),
     )
-    for index, key, option in (
-        (1, "Mode", "delay_mode"),
-        (1, "Filter", "delay_filter"),
-        (2, "Color", "reverb_color"),
-        (2, "Density", "reverb_density"),
-    ):
-        if option in fx:
-            slot = rack.find("Slot" + str(index))
-            if key not in slot.attrib:
-                raise ValueError(f"{key} is unavailable on the template rack.")
-            slot.set(key, str(fx[option]))
+    rack_controls(rack, fx)
     return r
 
 
@@ -269,83 +274,17 @@ class Rejected(ValueError):
     pass
 
 
+class Headroom(Rejected):
+    def __init__(self, peak):
+        super().__init__("Insufficient output headroom. Reduce input trim.")
+        self.peak = peak
+
+
 def verify_recall(expected, returned):
-    """Check the parameters ToneLab sets, as read back from AT5 after processing."""
-    from chain import is_chain, verify
+    """Use the actual device layout, including single-path TONEX imports."""
+    from chain import verify
 
-    if is_chain(expected):
-        return verify(expected, returned)
-
-    def check(path, flags=(), numbers=()):
-        want, got = expected.find(path), returned.find(path)
-        if want is None or got is None:
-            raise Rejected(path + " missing on recall")
-        for key in flags:
-            if want.get(key) is None or got.get(key) != want.get(key):
-                raise Rejected(path + " " + key + " changed on recall")
-        for key, tol in numbers:
-            try:
-                a, b = float(want.get(key)), float(got.get(key))
-            except (TypeError, ValueError):
-                raise Rejected(path + " " + key + " missing or invalid on recall") from None
-            if not (math.isfinite(a) and math.isfinite(b) and abs(a - b) <= tol):
-                raise Rejected(path + " " + key + " changed on recall")
-
-    check("Chain", ("Preset",))
-    for key in ("Bypass", "Mute"):
-        if returned.find("AmpA") is not None and returned.find("AmpA").get(key, "0") != "0":
-            raise Rejected("AmpA " + key + " is active on recall")
-    amp = "AmpA/Amp"
-    exp, got = expected.find(amp), returned.find(amp)
-    if (
-        got is None
-        or not exp.get("ToneModelGUID")
-        or got.get("ToneModelGUID") != exp.get("ToneModelGUID")
-    ):
-        raise Rejected("Model not recalled by AmpliTube. Check access in TONEX.")
-    check(
-        amp,
-        ("CabVIREnable", "ModelEnable", "CompEnable", "NoiseGateEnable", "ReverbEnable"),
-        [(k, 0.015) for k in ("Gain", "Presence", "Bass", "Mid", "Treble", "Mix")],
-    )
-    if exp.get("CompEnable") == "On":
-        check(
-            amp,
-            ("CompPosition",),
-            [("CompThreshold", 0.02), ("CompMakeUp", 0.02), ("CompAttack", 0.02)],
-        )
-    for path in ("Input", "Output"):
-        check(path, numbers=[(path, 0.002)])
-    for path in ("StompA1", "StompA2", "RackA", "CabA", "RackMaster"):
-        check(path, ("Bypass",))
-    if "Bypass" in expected.find("AmpA").attrib:
-        check("AmpA", ("Bypass",))
-    for slot in expected.find("RackMaster"):
-        if slot.tag.startswith("Slot") and "Bypass" in slot.attrib:
-            check("RackMaster/" + slot.tag, ("Bypass",))
-    if expected.find("RackMaster").get("Bypass") == "0":
-        for i, settings in enumerate(
-            (
-                [("Rate", 0.005), ("ChorusLevel", 0.02)],
-                [("DelayTime", 0.5), ("Feedback", 0.02), ("Mix", 0.02)],
-                [("DecayTime", 0.01), ("Mix", 0.02)],
-            )
-        ):
-            path = "RackMaster/Slot" + str(i)
-            if expected.find(path).get("Bypass") == "0":
-                check(path, numbers=settings)
-                extra = ((), ("Mode", "Filter"), ("Density", "Color"))[i]
-                for key in extra:
-                    if key in expected.find(path).attrib:
-                        if key == "Mode":
-                            check(path, flags=(key,))
-                        else:
-                            check(path, numbers=[(key, 0.1)])
-    if expected.find("CabA").get("Bypass") == "0":
-        check("CabA/Cab", numbers=[("Volume", 0.02)])
-        for key in ("CustomIRBufferL", "CustomIRBufferR"):
-            if not same_ir(returned.find("CabA/Cab").get(key), expected.find("CabA/Cab").get(key)):
-                raise Rejected("Embedded cabinet IR failed recall")
+    verify(expected, returned)
 
 
 def check_audio(di, y):
@@ -441,12 +380,14 @@ class Host:
 
     def stable(self, di, r, ceiling=None):
         """Require two adjacent, repeatable recalls. Never export the cold pass."""
-        wet = r.find("RackMaster").get("Bypass") == "0"
+        from chain import has_modulation
+
+        wet = has_modulation(r)
         prev = None
         for _ in range(4):
             y = self.render(di, r)
             if ceiling is not None and np.max(abs(y)) > ceiling:
-                raise Rejected("Insufficient output headroom. Reduce input trim.")
+                raise Headroom(float(np.max(abs(y))))
             if prev is not None and repeatable(y, prev, wet):
                 return y
             prev = y

@@ -40,7 +40,8 @@ _IGNORED = {"FullScreen", "GUILoadComplete", "CustomIRName"}
 # Rounding AmpliTube applies itself, per part of the chain. Pedals get no extra room.
 _LOOSE = {
     "RackMaster": dict(
-        DelayTime=0.5, Feedback=0.02, Mix=0.02, Rate=0.005, ChorusLevel=0.02, DecayTime=0.01
+        DelayTime=0.5, Feedback=0.02, Mix=0.02, Rate=0.005, ChorusLevel=0.02, DecayTime=0.01,
+        Density=0.1, Filter=0.1, Color=0.1
     ),
     "Cab": dict(Volume=0.02),
     "Amp": dict.fromkeys(
@@ -78,6 +79,8 @@ def _number(v):
 
 def _slots(bank):
     for i, slot in enumerate(s for s in bank if s.tag.startswith("Slot")):
+        if slot.tag[4:].isdigit():
+            i = int(slot.tag[4:])
         yield i, slot, bank.get(f"Stomp{i}")
 
 
@@ -376,14 +379,17 @@ def _active(bank):
     )
 
 
-def is_chain(r):
-    """Does this preset use anything beyond the original single TONEX path?"""
-    chain, amp = r.find("Chain"), r.find("AmpA/Amp")
-    return (
-        (chain is not None and chain.get("Preset") == "Chain12")
-        or (amp is not None and "ToneModelGUID" not in amp.attrib)
-        or any(_active(r.find(b)) for b in BANKS)
-    )
+def has_modulation(root):
+    """Use wet recall tolerances for time effects, keeping plain drive and EQ strict."""
+    timing = {"Rate", "ChorusLevel", "DelayTime", "DecayTime", "ModRate", "LfoRate"}
+    for bank in BANKS + ("RackA", "RackB", "RackMaster", "LoopFxA", "LoopFxB"):
+        node = root.find(bank)
+        if _active(node) and any(
+            slot.get("Bypass", "0") != "1" and timing.intersection(slot.attrib)
+            for _, slot, _ in _slots(node)
+        ):
+            return True
+    return False
 
 
 def _same(node, key, want, got):
@@ -437,14 +443,18 @@ def verify(expected, returned):
     banks = BANKS + ("RackA", "RackB", "RackMaster", "LoopFxA", "LoopFxB")
     for name in banks:
         want, got = expected.find(name), returned.find(name)
-        if want is None:
-            continue
         if not _active(want):
             if _active(got):
                 raise rig.Rejected(name + " became active on recall")
             continue
         if got is None or got.get("Bypass", "0") == "1" or got.get("Mute", "0") != "0":
             raise rig.Rejected(name + " is not active on recall")
+        for key in ("OutputVolume", "OutputPan"):
+            if key in want.attrib:
+                _same(name, key, want.get(key), got.get(key))
+        for _, slot, _ in _slots(got):
+            if want.find(slot.tag) is None and slot.attrib and slot.get("Bypass", "0") != "1":
+                raise rig.Rejected(name + " gained an active slot on recall")
         for i, slot, ident in _slots(want):
             back = got.find(slot.tag)
             on = bool(slot.attrib) and slot.get("Bypass", "0") != "1"
@@ -455,13 +465,25 @@ def verify(expected, returned):
                 if ident is not None:
                     _same(name, f"slot {i + 1} device", ident, got.get(f"Stomp{i}"))
                 _compare(f"{name}/{slot.tag}", slot, back)
-    if dual:
-        want, got = expected.find("Studio"), returned.find("Studio")
-        if got is None or got.get("Mute", "0") != "0" or got.get("Bypass", "0") != "0":
-            raise rig.Rejected("Studio mixer changed on recall")
-        for k, v in want.attrib.items():
-            if k.startswith(("Cab1_Bus", "Cab2_Bus", "Cab1_Room_Mute", "Cab2_Room_Mute", "DI_")):
-                _same("Studio", k, v, got.get(k))
+    verify_studio(expected, returned)
+
+
+def verify_studio(expected, returned):
+    """Check the mixer and the channels routed by this preset."""
+    dual = expected.find("Chain").get("Preset") == "Chain12"
+    want, got = expected.find("Studio"), returned.find("Studio")
+    if want is None and not dual:
+        return
+    if want is None or got is None:
+        raise rig.Rejected("Studio mixer missing on recall")
+    for flag in ("Mute", "Bypass"):
+        _same("Studio", flag, want.get(flag, "0"), got.get(flag, "0"))
+    for k, v in want.attrib.items():
+        if k in ("Mute", "Bypass"):
+            continue
+        if k.startswith("Cab3_") or (not dual and k.startswith("Cab2_")):
+            continue
+        _same("Studio", k, v, got.get(k))
 
 
 def outline(spec):

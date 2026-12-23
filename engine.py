@@ -250,8 +250,11 @@ class Session(Studio):
             available_s=[rnd(n / SR) for n in sizes],
         )
 
-    def audio(self, path, start, channel="mix"):
-        x = load(path, self.opt(start, 0), self.seconds, channel)
+    def audio(self, path, start, channel="mix", recording=None):
+        opts = {}
+        if recording and self.r.get("cleanup"):
+            opts["process_source"] = lambda x, sr: self.clean(x, recording, sr)
+        x = load(path, self.opt(start, 0), self.seconds, channel, **opts)
         if self.frames is not None:
             if len(x) < self.frames:
                 raise ValueError("Recording duration changed. Try a shorter shared passage.")
@@ -351,6 +354,10 @@ class Session(Studio):
         if self.mode != "audio" and r.get("allow_plugin") is not True:
             raise ValueError("Explicit local plugin opt-in is required.")
         ready(r)
+        if any(k in r for k in ("delay_mode", "delay_filter", "reverb_color", "reverb_density")):
+            import rig
+
+            rig.rack_controls(rig.template("space").find("RackMaster"), r)
         self.note("Reading local audio", 0.02)
         self.check_cancel()
         if r.get("review"):
@@ -376,7 +383,7 @@ class Session(Studio):
         if self.task in ("pitch", "mono"):
             pass
         elif self.task == "profile" or self.mode != "audio" or r.get("di"):
-            x = self.audio(r.get("di"), "di_start", r.get("di_channel", "mix"))
+            x = self.audio(r.get("di"), "di_start", r.get("di_channel", "mix"), "DI")
             probe = None
             if self.task == "match" and x.shape[1] == 2:
                 if r.get("passages"):
@@ -389,8 +396,6 @@ class Session(Studio):
                 else:
                     probe = x[: len(self.split(self.ref)[0])]
             self.di = mono(x, self.warnings, probe)
-            if r.get("cleanup"):
-                self.di = self.clean(self.di, "DI")
             if self.di.std() < 1e-6:
                 raise ValueError("DI is silent. Select the active input channel.")
             self.fingerprint = hashlib.sha256(self.di.tobytes()).hexdigest()[:16]
@@ -589,13 +594,18 @@ class Session(Studio):
                 f"{name} is very quiet ({peak:.1f} dBFS peak). Check the noise floor."
             )
 
-    def clean(self, x, name):
+    def clean(self, x, name, sr):
+        from audioio import resample
         from precision import cleanup
 
+        source = x
+        if self.frames is not None:
+            x = x[: (self.frames * sr + SR - 1) // SR]
         y, stats = cleanup(x, self.r["cleanup"], self.r.get("block_sizes"))
+        stats["sample_rate"] = sr
         self.result.setdefault("recordings", []).append(dict(name=name, **stats))
         if stats["edited"]:
-            self.add(name + " · original", x, "original")
+            self.add(name + " · original", resample(source, sr)[: self.frames], "original")
         if stats["click_count"]:
             self.warnings.append(
                 f"{name} · {stats['click_count']} isolated click candidates ({stats['mode']})."
@@ -605,6 +615,11 @@ class Session(Studio):
                 f"{name} · {stats['repeated_blocks']} repeated buffers. "
                 + ("Smoothed joins on a copy." if stats["smoothed_joins"] else "No joins changed.")
             )
+        # Keep the decoder's tail for the resampling filter at the shared boundary.
+        if not stats["edited"]:
+            return source
+        if len(y) < len(source):
+            return np.concatenate((y, source[len(y) :]))
         return y
 
     def from_files(self):
@@ -621,7 +636,7 @@ class Session(Studio):
             self.note("Measuring take " + str(i + 1), 0.13 + 0.48 * i / len(wet))
             name = self.label(i, path, Path(path).stem)
             try:
-                x = self.audio(path, "wet_start")
+                x = self.audio(path, "wet_start", recording=name)
             except ValueError as exc:
                 if (
                     len(wet) == 1
@@ -631,8 +646,6 @@ class Session(Studio):
                     raise
                 self.excluded.append(dict(name=name, reason=str(exc)))
                 continue
-            if self.r.get("cleanup"):
-                x = self.clean(x, name)
             self.input_level(name, x)
             if self.task in ("compare", "scan"):
                 d = self.add(name, x)

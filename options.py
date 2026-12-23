@@ -69,7 +69,7 @@ OPTIONS = {
         "Inspect recordings or smooth repeated buffer edges.",
         ("profile", "scan", "match", "ir", "compare", "reamp"),
     ),
-    "block_sizes": _l("Repeated buffer sizes in 48 kHz frames to inspect."),
+    "block_sizes": _l("Repeated buffer sizes in frames at the recording’s original sample rate."),
     "blind_review": _b(
         "Prepare anonymous local listening files and a review form.", ("match", "compare", "ir")
     ),

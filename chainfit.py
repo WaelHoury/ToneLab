@@ -270,7 +270,7 @@ class Search:
     def cab(self, y, fold=None):
         ref, target = (fold["ref"], fold["target"]) if fold else (self.s.fit_ref, self.s.training)
         tilt = self.s.opt("tilt", 0)
-        from precision import refine
+        from precision import fit_cabinet
 
         if self.imported is not None:
             h, info = self.imported, dict(imported=True)
@@ -283,7 +283,7 @@ class Search:
             h, curve = design_ir(target, have, self.strength, True, tilt)
             info = dict(average=curve)
         if self.s.r.get("harmonic_ir") or self.s.r.get("ir_bands"):
-            (h,) = refine(self.s.r, ref, convolve(y, h), [h], info, self.strength)
+            (h,) = fit_cabinet(self.s, [y], [h], info, self.strength, fold)
         return plugin_ir(h), info
 
     def blend_paths(self, a, b, fold=None):
@@ -307,9 +307,9 @@ class Search:
         if not self.stereo:
             ha, hb = ha.mean(1), hb.mean(1)
         if self.s.r.get("harmonic_ir") or self.s.r.get("ir_bands"):
-            from precision import refine
+            from precision import fit_cabinet
 
-            ha, hb = refine(self.s.r, ref, y, [ha, hb], info, self.strength)
+            ha, hb = fit_cabinet(self.s, [a, b], [ha, hb], info, self.strength, fold)
             y = convolve(a, ha) + convolve(b, hb)
         return ha, hb, y, info
 

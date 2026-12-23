@@ -56,11 +56,12 @@ async function test(){
  assert.match(run("benchControls('pitch',true,false)"),/semitones/);
  assert.match(run("benchControls('mono',false,false)"),/mono_safe/);
  // Results from untrusted names stay text. Missing values never print as undefined.
- const bad='<img src=x>',chainData={clips:[{name:bad,strings:{fit:{pairs:9,error:1,components:{}}},chain:{input_db:0,output_db:-1,effects:{delay:4},paths:[{path:'A',amp:bad,controls:{gain:3,comp:false},pedals:[{kind:'acoustic',settings:{Mix:.5,ABC:bad}}]}]}}],
+ const bad='<img src=x>',chainData={clips:[{name:bad,strings:{fit:{pairs:9,error:1,components:{}}},chain:{input_db:0,output_db:-1,effects:{delay:4,delay_mode:'LR'},paths:[{path:'A',amp:bad,controls:{gain:3,comp:false},pedals:[{kind:'acoustic',settings:{Mix:.5,ABC:bad}}]}]}}],
   artifacts:[],chain:{selected:'a',budget:9,renders_used:8,comparison:[{name:bad,file:'a',fit:1}],confidence:{level:'low',supports:[bad],limits:[]},unsupported:[{kind:'pedal',name:bad,reason:bad}],stages:[{stage:'amps',name:bad,change:bad,status:'failed',reason:bad}]},
   pitch:{passed:false,note:bad,takes:[{name:bad,semitones:1,pick_offset_ms:{}}]},mono:{safe:false,note:bad,takes:[{name:bad,verdict:bad,method:bad}]}};
  ctx.sample=chainData;
  const html=run("benchResults(sample)");
+ assert.match(html,/delay_mode LR/);
  assert.doesNotMatch(html,/<img/);
  assert.doesNotMatch(html,/undefined|NaN|\[object/);
  for(const text of ['Complete chain','Not available here','Tuning check','Mono compatibility','Pick by pick'])assert.ok(html.includes(text),text);
@@ -80,7 +81,8 @@ async function test(){
  const field=(id,value,dataset={})=>({id,value,dataset,type:'text',closest:()=>null});
  let sent;ctx.capture=v=>{sent=v};
  fields.set('#ampNames',{value:'auto, Second amp'});
- selected=[field('chain','auto'),field('stereo_ir','no',{choice:''}),field('strings','',{choice:''}),field('ampNames','auto',{local:''})];
+ assert.match(code,/input\('gain','[^']+','','number'/);
+ selected=[{...field('gain',''),type:'number'},field('chain','auto'),field('stereo_ir','no',{choice:''}),field('strings','',{choice:''}),field('ampNames','auto',{local:''})];
  run("task='match';mode='at5';choice.clear();api=async(k,v)=>{if(k==='submit'){capture(v);return {id:'sample'}}return {status:'failed',message:'Stop'}}");
  await run("run()");
  assert.deepEqual(JSON.parse(JSON.stringify(sent)),{task:'match',mode:'at5',chain:'auto',stereo_ir:false,amps:['auto','Second amp'],models:[]});

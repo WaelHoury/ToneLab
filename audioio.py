@@ -66,7 +66,14 @@ def window_length(path, start, duration):
         return len(load(path, start, duration))
 
 
-def load(path, start=0, duration=30, channel="mix"):
+def resample(x, sr):
+    if sr == SR:
+        return x
+    g = math.gcd(sr, SR)
+    return signal.resample_poly(x, SR // g, sr // g, axis=0)
+
+
+def load(path, start=0, duration=30, channel="mix", *, process_source=None):
     path = local_audio(path)
     if channel not in ("mix", "center", "side", "guitar", "left", "right"):
         raise ValueError("Unknown audio channel.")
@@ -86,9 +93,6 @@ def load(path, start=0, duration=30, channel="mix"):
                 raise ValueError("Start time is beyond the recording.")
             f.seek(round(start * sr))
             x = f.read(round(duration * sr), dtype="float32", always_2d=True)[:, :2]
-        if sr != SR:
-            g = math.gcd(sr, SR)
-            x = signal.resample_poly(x, SR // g, sr // g, axis=0)
     except sf.LibsndfileError as err:
         if not shutil.which("ffmpeg"):
             raise ValueError("Unsupported file. Convert to WAV first.") from err
@@ -113,8 +117,7 @@ def load(path, start=0, duration=30, channel="mix"):
                 "-map",
                 "0:a:0",
                 "-vn",
-                "-ar",
-                str(SR),
+                *([] if process_source else ["-ar", str(SR)]),
                 "-c:a",
                 "pcm_f32le",
                 "-f",
@@ -132,9 +135,14 @@ def load(path, start=0, duration=30, channel="mix"):
                 raise ValueError(
                     "Export a mono or stereo file before importing multichannel audio."
                 ) from err
-            x = f.read(round(duration * SR), dtype="float32", always_2d=True)
-    if len(x) < SR * 0.48:
+            sr = f.samplerate
+            if not 8000 <= sr <= 384000:
+                raise ValueError("Unsupported sample rate. Use 8–384 kHz.")
+            x = f.read(round(duration * sr), dtype="float32", always_2d=True)
+    if len(x) < sr * 0.48:
         raise ValueError("Less than half a second remains. Check the starting time.")
+    if process_source is None:
+        x = resample(x, sr)
     if channel in ("left", "right"):
         if channel == "right" and x.shape[1] < 2:
             raise ValueError("No right channel in a mono recording.")
@@ -151,6 +159,8 @@ def load(path, start=0, duration=30, channel="mix"):
         or all(v.std(dtype=np.float64) < 1e-6 for v in x.T)
     ):
         raise ValueError("Silent or invalid recording. Check time and channel.")
+    if process_source is not None:
+        x = resample(process_source(x, sr), sr)
     return x
 
 
