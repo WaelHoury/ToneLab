@@ -155,7 +155,7 @@ class Devices(Rigged):
         sample = next(k for k, v in d["blind_review"]["samples"].items() if v == c["file"])
         draft = listening.revision(f.name, sample, "less fizz")
         self.assertFalse(draft["allow_plugin"])
-        self.assertEqual(draft["base_preset"], str(f / c["preset"]))
+        self.assertTrue((f / c["preset"]).samefile(draft["base_preset"]))
         draft["allow_plugin"] = True
         _, revised = self.job(**draft)
         self.assertTrue(revised["refinement"]["cabinet"]["accepted"])
